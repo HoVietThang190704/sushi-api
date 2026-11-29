@@ -118,6 +118,19 @@ async function bootstrap() {
     }),
   );
 
+  // 3c. Reverse Proxy: /api/customers/* -> http://localhost:3001/customers/*
+  app.use(
+    '/api/customers',
+    createProxyMiddleware({
+      target: identityServiceUrl,
+      changeOrigin: true,
+      pathRewrite: (path) => `/customers${path}`,
+      on: {
+        proxyReq: handleProxyAuth,
+      },
+    }),
+  );
+
   // 4. Reverse Proxy: /api/catalog/* -> http://localhost:3002/catalog/*
   app.use(
     '/api/catalog',

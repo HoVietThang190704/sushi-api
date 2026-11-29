@@ -5,6 +5,7 @@ import {
   Patch,
   Body,
   Param,
+  ParseUUIDPipe,
   Query,
   Headers,
   UseGuards,
@@ -18,8 +19,11 @@ import { CancelOrderDto } from './dto/cancel-order.dto';
 import { GetOrdersDto } from './dto/get-orders.dto';
 import { UpdatePaymentConfigDto } from './dto/update-payment-config.dto';
 import { UpdateStoreConfigDto } from './dto/update-store-config.dto';
-import { RolesGuard, Roles, CurrentUser } from '@common';
+import { JwtAuthGuard, RolesGuard, Roles, CurrentUser } from '@common';
 import type { RequestUser } from '@common';
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Controller('orders')
 export class OrderingController {
@@ -57,11 +61,46 @@ export class OrderingController {
   async createOrder(
     @Body() dto: CreateOrderDto,
     @Headers('x-idempotency-key') idempotencyHeader?: string,
+    @Headers('x-user-id') userIdHeader?: string,
   ) {
     if (!dto.idempotencyKey && idempotencyHeader) {
       dto.idempotencyKey = idempotencyHeader;
     }
-    return this.orderingService.createOrder(dto);
+    const validUserId =
+      typeof userIdHeader === 'string' && UUID_REGEX.test(userIdHeader.trim())
+        ? userIdHeader.trim()
+        : undefined;
+    return validUserId
+      ? this.orderingService.createOrder(dto, validUserId)
+      : this.orderingService.createOrder(dto);
+  }
+
+  @Get('my-orders')
+  @UseGuards(JwtAuthGuard)
+  async getMyOrders(
+    @CurrentUser('sub') currentUserId?: string,
+    @Headers('x-user-id') headerUserId?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.orderingService.getMyOrders(currentUserId || headerUserId, {
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
+
+  @Get('customer/:userId')
+  @Roles('SUPER_ADMIN', 'BRANCH_MANAGER', 'CASHIER')
+  @UseGuards(RolesGuard)
+  async getCustomerOrders(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.orderingService.getCustomerOrders(userId, {
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
   }
 
   @Post('staff')

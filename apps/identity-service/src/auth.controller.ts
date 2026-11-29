@@ -2,6 +2,10 @@ import {
   Controller,
   Post,
   Get,
+  Patch,
+  Delete,
+  Param,
+  ParseUUIDPipe,
   Body,
   Req,
   Res,
@@ -13,6 +17,11 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import {
+  CreateCustomerAddressDto,
+  UpdateCustomerAddressDto,
+  UpdateProfileDto,
+} from './dto/customer-profile.dto';
 import { ChangePasswordDto } from './staff/dto/staff.dto';
 import { JwtAuthGuard, CurrentUser } from '@common';
 
@@ -21,8 +30,17 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
-  async register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto);
+  async register(
+    @Body() dto: RegisterDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.register(dto);
+    this.setTokenCookies(
+      response,
+      result.tokens.accessToken,
+      result.tokens.refreshToken,
+    );
+    return result;
   }
 
   @Post('login')
@@ -32,20 +50,11 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const result = await this.authService.login(dto);
-
-    response.cookie('access_token', result.tokens.accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 15 * 60 * 1000, // 15 phút
-    });
-
-    response.cookie('refresh_token', result.tokens.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    this.setTokenCookies(
+      response,
+      result.tokens.accessToken,
+      result.tokens.refreshToken,
+    );
     return result;
   }
 
@@ -53,6 +62,49 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async getMe(@CurrentUser('sub') userId: string) {
     return this.authService.getPublicProfile(userId);
+  }
+
+  @Patch('profile')
+  @UseGuards(JwtAuthGuard)
+  async updateProfile(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: UpdateProfileDto,
+  ) {
+    return this.authService.updateProfile(userId, dto);
+  }
+
+  @Get('addresses')
+  @UseGuards(JwtAuthGuard)
+  async listAddresses(@CurrentUser('sub') userId: string) {
+    return this.authService.listAddresses(userId);
+  }
+
+  @Post('addresses')
+  @UseGuards(JwtAuthGuard)
+  async createAddress(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: CreateCustomerAddressDto,
+  ) {
+    return this.authService.createAddress(userId, dto);
+  }
+
+  @Patch('addresses/:id')
+  @UseGuards(JwtAuthGuard)
+  async updateAddress(
+    @CurrentUser('sub') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateCustomerAddressDto,
+  ) {
+    return this.authService.updateAddress(userId, id, dto);
+  }
+
+  @Delete('addresses/:id')
+  @UseGuards(JwtAuthGuard)
+  async deleteAddress(
+    @CurrentUser('sub') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.authService.deleteAddress(userId, id);
   }
 
   @Post('change-password')

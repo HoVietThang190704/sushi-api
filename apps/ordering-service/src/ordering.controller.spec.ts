@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { OrderingController } from './ordering.controller';
 import { OrderingService } from './ordering.service';
 import { OrderStatus, PaymentStatus } from '@prisma/client';
-import { RolesGuard } from '@common';
+import { JwtAuthGuard, RolesGuard } from '@common';
 
 describe('OrderingController', () => {
   let controller: OrderingController;
@@ -16,6 +16,8 @@ describe('OrderingController', () => {
           provide: OrderingService,
           useValue: {
             createOrder: jest.fn(),
+            getMyOrders: jest.fn(),
+            getCustomerOrders: jest.fn(),
             trackOrder: jest.fn(),
             getOrders: jest.fn(),
             updateOrderStatus: jest.fn(),
@@ -30,6 +32,8 @@ describe('OrderingController', () => {
         },
       ],
     })
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
       .overrideGuard(RolesGuard)
       .useValue({ canActivate: () => true })
       .compile();
@@ -155,6 +159,42 @@ describe('OrderingController', () => {
       expect.objectContaining({ idempotencyKey: 'idem-1' }),
       'staff-1',
       'STAFF',
+    );
+  });
+
+  it('should pass valid x-user-id header to service.createOrder for registered customer', async () => {
+    const dto = {
+      customerName: 'A',
+      customerPhone: '0901234567',
+      items: [],
+    };
+    const userId = '11111111-1111-1111-1111-111111111111';
+    await controller.createOrder(dto as any, undefined, userId);
+    expect(service.createOrder).toHaveBeenCalledWith(dto, userId);
+  });
+
+  it('should call service.getMyOrders with current user sub', async () => {
+    await controller.getMyOrders(
+      '11111111-1111-1111-1111-111111111111',
+      undefined,
+      '2',
+      '10',
+    );
+    expect(service.getMyOrders).toHaveBeenCalledWith(
+      '11111111-1111-1111-1111-111111111111',
+      { page: 2, limit: 10 },
+    );
+  });
+
+  it('should call service.getCustomerOrders with userId param', async () => {
+    await controller.getCustomerOrders(
+      '11111111-1111-1111-1111-111111111111',
+      '1',
+      '15',
+    );
+    expect(service.getCustomerOrders).toHaveBeenCalledWith(
+      '11111111-1111-1111-1111-111111111111',
+      { page: 1, limit: 15 },
     );
   });
 });

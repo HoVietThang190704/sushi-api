@@ -39,6 +39,7 @@ model User {
   updatedAt    DateTime       @updatedAt @map("updated_at")
 
   refreshTokens RefreshToken[]
+  addresses     CustomerAddress[]
 
   @@index([branchId, role])
   @@map("users")
@@ -70,6 +71,26 @@ model RefreshToken {
   createdAt DateTime  @default(now()) @map("created_at")
 
   @@map("refresh_tokens")
+  @@schema("identity")
+}
+
+model CustomerAddress {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label          String   @default("Nhà riêng") @db.VarChar(60)
+  recipientName  String   @map("recipient_name") @db.VarChar(120)
+  recipientPhone String   @map("recipient_phone") @db.VarChar(30)
+  address        String   @db.Text
+  province       String   @default("TP. Hồ Chí Minh") @db.VarChar(100)
+  district       String   @db.VarChar(100)
+  ward           String   @db.VarChar(100)
+  isDefault      Boolean  @default(false) @map("is_default")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([userId, isDefault])
+  @@map("customer_addresses")
   @@schema("identity")
 }
 
@@ -369,6 +390,7 @@ model Order {
   code             String        @unique @db.VarChar(50)
   branchId         String        @map("branch_id") @db.Uuid
   branch           Branch?       @relation(fields: [branchId], references: [id])
+  userId           String?       @map("user_id") @db.Uuid
   customerName     String        @map("customer_name") @db.VarChar(120)
   customerPhone    String        @map("customer_phone") @db.VarChar(30)
   customerEmail    String?       @map("customer_email") @db.VarChar(255)
@@ -396,6 +418,7 @@ model Order {
 
   @@index([customerPhone])
   @@index([status, createdAt])
+  @@index([userId, createdAt])
   @@map("orders")
   @@schema("ordering")
 }

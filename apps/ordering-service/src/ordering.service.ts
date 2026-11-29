@@ -28,6 +28,8 @@ import { createHash, randomBytes } from 'crypto';
 import { JwtService } from '@nestjs/jwt';
 
 export const DEFAULT_BRANCH_ID = '00000000-0000-0000-0000-000000000001';
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class OrderingService {
@@ -311,7 +313,7 @@ export class OrderingService {
     };
   }
 
-  async createOrder(dto: CreateOrderDto) {
+  async createOrder(dto: CreateOrderDto, userId?: string) {
     if (!dto.items || dto.items.length === 0) {
       throw new BadRequestException('Đơn hàng phải có ít nhất 1 món');
     }
@@ -411,6 +413,11 @@ export class OrderingService {
       }
     }
 
+    const validUserId =
+      typeof userId === 'string' && UUID_REGEX.test(userId.trim())
+        ? userId.trim()
+        : undefined;
+
     // 5. Save in database transaction
     let order;
     try {
@@ -419,6 +426,7 @@ export class OrderingService {
           data: {
             code,
             branchId,
+            ...(validUserId ? { userId: validUserId } : {}),
             customerName: dto.customerName.trim(),
             customerPhone: dto.customerPhone.trim(),
             customerEmail: dto.customerEmail?.trim(),
@@ -1924,6 +1932,141 @@ export class OrderingService {
       page,
       limit,
       total: total ?? items.length,
+    };
+  }
+
+  async getMyOrders(
+    userId?: string,
+    params?: { page?: number; limit?: number },
+  ) {
+    const validUserId =
+      typeof userId === 'string' && UUID_REGEX.test(userId.trim())
+        ? userId.trim()
+        : undefined;
+    if (!validUserId) {
+      throw new UnauthorizedException(
+        'Vui lòng đăng nhập để xem lịch sử đơn hàng',
+      );
+    }
+
+    const page =
+      params?.page && Number.isFinite(Number(params.page))
+        ? Math.max(1, Math.floor(Number(params.page)))
+        : 1;
+    const limit =
+      params?.limit && Number.isFinite(Number(params.limit))
+        ? Math.min(Math.max(1, Math.floor(Number(params.limit))), 100)
+        : 20;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.OrderWhereInput = { userId: validUserId };
+
+    const [orders, total] = await Promise.all([
+      this.prisma.order.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip,
+        take: limit,
+        include: {
+          items: true,
+          branch: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              address: true,
+              phone: true,
+            },
+          },
+          statusHistories: {
+            orderBy: { createdAt: 'asc' },
+          },
+        },
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+
+    return {
+      items: orders.map((order) => this.sanitizeOrder(order)),
+      total,
+      page,
+      limit,
+    };
+  }
+
+  async getCustomerOrders(
+    userId: string,
+    params?: { page?: number; limit?: number },
+  ) {
+    if (!userId || !UUID_REGEX.test(userId.trim())) {
+      throw new BadRequestException('ID khách hàng không hợp lệ');
+    }
+    const normalizedUserId = userId.trim();
+
+    const page =
+      params?.page && Number.isFinite(Number(params.page))
+        ? Math.max(1, Math.floor(Number(params.page)))
+        : 1;
+    const limit =
+      params?.limit && Number.isFinite(Number(params.limit))
+        ? Math.min(Math.max(1, Math.floor(Number(params.limit))), 100)
+        : 20;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.OrderWhereInput = { userId: normalizedUserId };
+
+    const [orders, total, nonCancelledAgg, completedOrders] = await Promise.all(
+      [
+        this.prisma.order.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip,
+          take: limit,
+          include: {
+            items: true,
+            branch: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                address: true,
+                phone: true,
+              },
+            },
+            statusHistories: {
+              orderBy: { createdAt: 'asc' },
+            },
+          },
+        }),
+        this.prisma.order.count({ where }),
+        this.prisma.order.aggregate({
+          where: {
+            userId: normalizedUserId,
+            status: { not: OrderStatus.CANCELLED },
+          },
+          _sum: { totalAmount: true },
+          _count: { _all: true },
+        }),
+        this.prisma.order.count({
+          where: {
+            userId: normalizedUserId,
+            status: OrderStatus.COMPLETED,
+          },
+        }),
+      ],
+    );
+
+    return {
+      items: orders.map((order) => this.sanitizeOrder(order)),
+      total,
+      page,
+      limit,
+      summary: {
+        totalOrders: total,
+        activeOrders: nonCancelledAgg._count._all,
+        completedOrders,
+        totalSpent: Number(nonCancelledAgg._sum.totalAmount ?? 0),
+      },
     };
   }
 }

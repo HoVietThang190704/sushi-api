@@ -3,6 +3,7 @@ import {
   UnauthorizedException,
   ConflictException,
   BadRequestException,
+  NotFoundException,
   Optional,
 } from '@nestjs/common';
 import { SessionStateService } from '@common';
@@ -14,6 +15,11 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from './prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import {
+  CreateCustomerAddressDto,
+  UpdateCustomerAddressDto,
+  UpdateProfileDto,
+} from './dto/customer-profile.dto';
 
 @Injectable()
 export class AuthService {
@@ -41,8 +47,9 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto) {
+    const email = dto.email.toLowerCase();
     const existingUser = await this.prisma.user.findUnique({
-      where: { email: dto.email.toLowerCase() },
+      where: { email },
     });
 
     if (existingUser) {
@@ -52,23 +59,39 @@ export class AuthService {
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(dto.password, saltRounds);
 
-    const user = await this.prisma.user.create({
-      data: {
-        email: dto.email.toLowerCase(),
-        passwordHash,
-        fullName: dto.fullName,
-      },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        role: true,
-        branchId: true,
-        createdAt: true,
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email,
+          passwordHash,
+          fullName: dto.fullName.trim(),
+          phone: dto.phone?.trim() || null,
+          role: 'CUSTOMER',
+          lastLoginAt: new Date(),
+        },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          phone: true,
+          role: true,
+          branchId: true,
+          mustChangePassword: true,
+          createdAt: true,
+        },
+      });
 
-    return user;
+      const tokens = await this.generateTokens(
+        user.id,
+        user.email,
+        user.role,
+        user.branchId,
+        tx,
+        0,
+      );
+
+      return { user, tokens };
+    });
   }
 
   async login(dto: LoginDto) {
@@ -105,6 +128,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         fullName: user.fullName,
+        phone: user.phone ?? null,
         role: user.role,
         branchId: user.branchId,
         mustChangePassword: user.mustChangePassword ?? false,
@@ -189,6 +213,152 @@ export class AuthService {
     const { tokenVersion, ...profile } = await this.getProfile(userId);
     void tokenVersion;
     return profile;
+  }
+
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    await this.getProfile(userId);
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(dto.fullName !== undefined ? { fullName: dto.fullName.trim() } : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}),
+      },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        phone: true,
+        role: true,
+        branchId: true,
+        isActive: true,
+        mustChangePassword: true,
+        createdAt: true,
+      },
+    });
+
+    return updated;
+  }
+
+  async listAddresses(userId: string) {
+    return this.prisma.customerAddress.findMany({
+      where: { userId },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+    });
+  }
+
+  async createAddress(userId: string, dto: CreateCustomerAddressDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const existingCount = await tx.customerAddress.count({
+        where: { userId },
+      });
+      const shouldBeDefault = existingCount === 0 || Boolean(dto.isDefault);
+
+      if (shouldBeDefault && existingCount > 0) {
+        await tx.customerAddress.updateMany({
+          where: { userId, isDefault: true },
+          data: { isDefault: false },
+        });
+      }
+
+      return tx.customerAddress.create({
+        data: {
+          userId,
+          label: dto.label?.trim() || 'Nhà riêng',
+          recipientName: dto.recipientName.trim(),
+          recipientPhone: dto.recipientPhone.trim(),
+          address: dto.address.trim(),
+          province: dto.province?.trim() || 'TP. Hồ Chí Minh',
+          district: dto.district.trim(),
+          ward: dto.ward.trim(),
+          isDefault: shouldBeDefault,
+        },
+      });
+    });
+  }
+
+  async updateAddress(
+    userId: string,
+    addressId: string,
+    dto: UpdateCustomerAddressDto,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.customerAddress.findUnique({
+        where: { id: addressId },
+      });
+
+      if (!existing || existing.userId !== userId) {
+        throw new NotFoundException('Không tìm thấy địa chỉ');
+      }
+
+      if (dto.isDefault === true) {
+        await tx.customerAddress.updateMany({
+          where: {
+            userId,
+            id: { not: addressId },
+            isDefault: true,
+          },
+          data: { isDefault: false },
+        });
+      }
+
+      return tx.customerAddress.update({
+        where: { id: addressId },
+        data: {
+          ...(dto.label !== undefined
+            ? { label: dto.label.trim() || 'Nhà riêng' }
+            : {}),
+          ...(dto.recipientName !== undefined
+            ? { recipientName: dto.recipientName.trim() }
+            : {}),
+          ...(dto.recipientPhone !== undefined
+            ? { recipientPhone: dto.recipientPhone.trim() }
+            : {}),
+          ...(dto.address !== undefined
+            ? { address: dto.address.trim() }
+            : {}),
+          ...(dto.province !== undefined
+            ? { province: dto.province.trim() || 'TP. Hồ Chí Minh' }
+            : {}),
+          ...(dto.district !== undefined
+            ? { district: dto.district.trim() }
+            : {}),
+          ...(dto.ward !== undefined ? { ward: dto.ward.trim() } : {}),
+          ...(dto.isDefault !== undefined ? { isDefault: dto.isDefault } : {}),
+        },
+      });
+    });
+  }
+
+  async deleteAddress(userId: string, addressId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.customerAddress.findUnique({
+        where: { id: addressId },
+      });
+
+      if (!existing || existing.userId !== userId) {
+        throw new NotFoundException('Không tìm thấy địa chỉ');
+      }
+
+      await tx.customerAddress.delete({
+        where: { id: addressId },
+      });
+
+      if (existing.isDefault) {
+        const nextDefault = await tx.customerAddress.findFirst({
+          where: { userId },
+          orderBy: { createdAt: 'desc' },
+        });
+        if (nextDefault) {
+          await tx.customerAddress.update({
+            where: { id: nextDefault.id },
+            data: { isDefault: true },
+          });
+        }
+      }
+
+      return { deleted: true, id: addressId };
+    });
   }
 
   async changePassword(

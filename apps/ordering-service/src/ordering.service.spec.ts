@@ -31,6 +31,7 @@ describe('OrderingService - createOrder', () => {
               findUnique: jest.fn(),
               findMany: jest.fn(),
               count: jest.fn(),
+              aggregate: jest.fn(),
               create: jest.fn(),
               update: jest.fn(),
             },
@@ -3558,6 +3559,156 @@ describe('OrderingService - createOrder', () => {
         'ws:ing-a',
         'ws:ing-b',
       ]);
+    });
+  });
+
+  describe('OrderingService - customer account orders', () => {
+    let service: OrderingService;
+    let prisma: any;
+
+    beforeEach(() => {
+      prisma = {
+        storeConfig: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'cfg-default',
+            key: 'DEFAULT',
+            customerOrderingEnabled: true,
+            contactPhone: '0988888888',
+          }),
+        },
+        product: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: '00000000-0000-0000-0000-000000000011',
+              name: 'Salmon Sashimi',
+              sellingPrice: 120000,
+              isActive: true,
+            },
+          ]),
+        },
+        order: {
+          findUnique: jest.fn(),
+          findMany: jest.fn().mockResolvedValue([]),
+          count: jest.fn().mockResolvedValue(0),
+          aggregate: jest
+            .fn()
+            .mockResolvedValue({ _sum: { totalAmount: 0 }, _count: { _all: 0 } }),
+        },
+        $transaction: jest.fn(),
+      };
+
+      const shippingService = {
+        calculateShipping: jest.fn().mockResolvedValue({
+          district: 'Quận 1',
+          ward: 'Phường Bến Nghé',
+          fee: 15000,
+          branch: {
+            id: '00000000-0000-0000-0000-000000000001',
+            name: 'Chi nhánh 1',
+          },
+        }),
+      };
+
+      service = new OrderingService(
+        prisma,
+        { publishEvent: jest.fn().mockResolvedValue(true) } as never,
+        { sign: jest.fn().mockReturnValue('ticket') } as never,
+        shippingService as never,
+      );
+    });
+
+    it('links userId to order when registered customer places an order and keeps null for guest', async () => {
+      let capturedData: any;
+      prisma.$transaction.mockImplementation(
+        async (fn: (tx: any) => Promise<unknown>) =>
+          fn({
+            order: {
+              create: jest.fn(async ({ data }: any) => {
+                capturedData = data;
+                return {
+                  id: 'ord-1',
+                  ...data,
+                  items: [],
+                };
+              }),
+            },
+            orderStatusHistory: { create: jest.fn().mockResolvedValue({}) },
+          }),
+      );
+
+      const dto = {
+        customerName: 'Khach Hang',
+        customerPhone: '0901234567',
+        address: '123 Le Loi',
+        district: 'Quận 1',
+        ward: 'Phường Bến Nghé',
+        items: [
+          { productId: '00000000-0000-0000-0000-000000000011', quantity: 1 },
+        ],
+      };
+
+      const userId = '11111111-1111-1111-1111-111111111111';
+      await service.createOrder(dto, userId);
+      expect(capturedData.userId).toBe(userId);
+
+      await service.createOrder(dto);
+      expect(capturedData.userId).toBeUndefined();
+    });
+
+    it('getMyOrders throws UnauthorizedException when userId missing and returns sanitized orders otherwise', async () => {
+      await expect(service.getMyOrders(undefined)).rejects.toThrow(
+        UnauthorizedException,
+      );
+
+      const userId = '11111111-1111-1111-1111-111111111111';
+      prisma.order.findMany.mockResolvedValue([
+        {
+          id: 'ord-1',
+          code: 'ORD-20261129-AAAAAA',
+          userId,
+          accessTokenHash: 'secret-hash',
+          idempotencyFingerprint: 'secret-fp',
+          items: [],
+          branch: { id: 'b1', name: 'CN1' },
+          statusHistories: [],
+        },
+      ]);
+      prisma.order.count.mockResolvedValue(1);
+
+      const res = await service.getMyOrders(userId, { page: 1, limit: 10 });
+      expect(res.total).toBe(1);
+      expect(res.items[0]).not.toHaveProperty('accessTokenHash');
+      expect(res.items[0]).not.toHaveProperty('idempotencyFingerprint');
+    });
+
+    it('getCustomerOrders returns orders and summary with totalSpent', async () => {
+      const userId = '11111111-1111-1111-1111-111111111111';
+      prisma.order.findMany.mockResolvedValue([
+        {
+          id: 'ord-1',
+          code: 'ORD-1',
+          accessTokenHash: 'hash',
+          idempotencyFingerprint: 'fp',
+          items: [],
+          branch: null,
+          statusHistories: [],
+        },
+      ]);
+      prisma.order.count
+        .mockResolvedValueOnce(3)
+        .mockResolvedValueOnce(2);
+      prisma.order.aggregate.mockResolvedValue({
+        _sum: { totalAmount: 450000 },
+        _count: { _all: 2 },
+      });
+
+      const res = await service.getCustomerOrders(userId);
+      expect(res.summary).toEqual({
+        totalOrders: 3,
+        activeOrders: 2,
+        completedOrders: 2,
+        totalSpent: 450000,
+      });
     });
   });
 });

@@ -7,6 +7,8 @@ import { PrismaService } from './prisma.service';
 import { StaffController } from './staff/staff.controller';
 import { StaffService } from './staff/staff.service';
 import { BranchDirectoryService } from './staff/branch-directory.service';
+import { CustomersController } from './customers/customers.controller';
+import { CustomersService } from './customers/customers.service';
 
 @Module({
   imports: [
@@ -16,8 +18,14 @@ import { BranchDirectoryService } from './staff/branch-directory.service';
     }),
     AuthModule,
   ],
-  controllers: [AuthController, StaffController],
-  providers: [AuthService, PrismaService, StaffService, BranchDirectoryService],
+  controllers: [AuthController, StaffController, CustomersController],
+  providers: [
+    AuthService,
+    PrismaService,
+    StaffService,
+    BranchDirectoryService,
+    CustomersService,
+  ],
   exports: [AuthService, PrismaService],
 })
 export class IdentityServiceModule {}
