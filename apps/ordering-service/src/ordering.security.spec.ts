@@ -19,6 +19,8 @@ describe('Ordering Security & Role Protection', () => {
           provide: OrderingService,
           useValue: {
             createOrder: jest.fn(),
+            getMyOrders: jest.fn(),
+            getCustomerOrders: jest.fn(),
             trackOrder: jest.fn(),
             getOrders: jest.fn(),
             updateOrderStatus: jest.fn(),
@@ -89,6 +91,16 @@ describe('Ordering Security & Role Protection', () => {
       controller.createStaffOrder,
     );
     expect(createStaffOrderRoles).toEqual([
+      'SUPER_ADMIN',
+      'BRANCH_MANAGER',
+      'CASHIER',
+    ]);
+
+    const getCustomerOrdersRoles = reflector.get<string[]>(
+      ROLES_KEY,
+      controller.getCustomerOrders,
+    );
+    expect(getCustomerOrdersRoles).toEqual([
       'SUPER_ADMIN',
       'BRANCH_MANAGER',
       'CASHIER',

@@ -193,3 +193,188 @@ describe('AuthService refresh rotation', () => {
     );
   });
 });
+
+describe('AuthService customer registration, profile & addresses', () => {
+  const jwt = new JwtService();
+  let prisma: any;
+  let service: AuthService;
+  let addresses: Array<any>;
+
+  beforeEach(() => {
+    addresses = [];
+    prisma = {
+      user: {
+        findUnique: jest.fn(),
+        create: jest.fn(async ({ data }: any) => ({
+          id: '11111111-1111-1111-1111-111111111111',
+          email: data.email,
+          fullName: data.fullName,
+          phone: data.phone ?? null,
+          role: data.role ?? 'CUSTOMER',
+          branchId: null,
+          mustChangePassword: false,
+          createdAt: new Date(),
+        })),
+        update: jest.fn(async ({ where, data }: any) => ({
+          id: where.id,
+          email: 'customer@example.com',
+          fullName: data.fullName ?? 'Customer Name',
+          phone: data.phone !== undefined ? data.phone : '0901234567',
+          role: 'CUSTOMER',
+          branchId: null,
+          isActive: true,
+          mustChangePassword: false,
+          createdAt: new Date(),
+        })),
+      },
+      refreshToken: {
+        create: jest.fn(async ({ data }: any) => ({
+          id: 'rt-1',
+          ...data,
+        })),
+      },
+      customerAddress: {
+        findMany: jest.fn(async ({ where }: any) =>
+          addresses.filter((a) => a.userId === where.userId),
+        ),
+        count: jest.fn(async ({ where }: any) =>
+          addresses.filter((a) => a.userId === where.userId).length,
+        ),
+        updateMany: jest.fn(async ({ where, data }: any) => {
+          let count = 0;
+          for (const a of addresses) {
+            if (
+              a.userId === where.userId &&
+              (!where.id?.not || a.id !== where.id.not) &&
+              (where.isDefault === undefined || a.isDefault === where.isDefault)
+            ) {
+              a.isDefault = data.isDefault;
+              count++;
+            }
+          }
+          return { count };
+        }),
+        create: jest.fn(async ({ data }: any) => {
+          const row = {
+            id: `addr-${addresses.length + 1}`,
+            ...data,
+            createdAt: new Date(Date.now() + addresses.length * 1000),
+            updatedAt: new Date(),
+          };
+          addresses.push(row);
+          return row;
+        }),
+        findUnique: jest.fn(
+          async ({ where }: any) =>
+            addresses.find((a) => a.id === where.id) ?? null,
+        ),
+        findFirst: jest.fn(
+          async ({ where }: any) =>
+            addresses
+              .filter((a) => a.userId === where.userId)
+              .sort(
+                (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+              )[0] ?? null,
+        ),
+        update: jest.fn(async ({ where, data }: any) => {
+          const row = addresses.find((a) => a.id === where.id);
+          Object.assign(row, data);
+          return row;
+        }),
+        delete: jest.fn(async ({ where }: any) => {
+          const idx = addresses.findIndex((a) => a.id === where.id);
+          const [removed] = addresses.splice(idx, 1);
+          return removed;
+        }),
+      },
+      $transaction: jest.fn(async (fn: (tx: any) => Promise<unknown>) =>
+        fn(prisma),
+      ),
+    };
+
+    const config = {
+      get: (key: string) =>
+        key === 'JWT_REFRESH_SECRET'
+          ? 'test-refresh-secret'
+          : 'test-access-secret',
+    };
+    service = new AuthService(
+      prisma as PrismaService,
+      jwt,
+      config as ConfigService,
+    );
+  });
+
+  it('registers customer with phone and returns user + tokens', async () => {
+    prisma.user.findUnique.mockResolvedValue(null);
+
+    const res = await service.register({
+      email: 'Customer@Example.com',
+      password: 'Password123',
+      fullName: 'Nguyen Van Khach',
+      phone: '0909888777',
+    });
+
+    expect(res.user.email).toBe('customer@example.com');
+    expect(res.user.phone).toBe('0909888777');
+    expect(res.user.role).toBe('CUSTOMER');
+    expect(res.tokens.accessToken).toBeTruthy();
+    expect(res.tokens.refreshToken).toBeTruthy();
+  });
+
+  it('updates customer profile fullName and phone', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: '11111111-1111-1111-1111-111111111111',
+      email: 'customer@example.com',
+      fullName: 'Old Name',
+      phone: null,
+      role: 'CUSTOMER',
+      branchId: null,
+      isActive: true,
+      mustChangePassword: false,
+      tokenVersion: 0,
+      createdAt: new Date(),
+    });
+
+    const updated = await service.updateProfile(
+      '11111111-1111-1111-1111-111111111111',
+      { fullName: 'New Name', phone: '0912345678' },
+    );
+
+    expect(updated.fullName).toBe('New Name');
+    expect(updated.phone).toBe('0912345678');
+  });
+
+  it('manages customer address book defaults and ownership', async () => {
+    const userId = '11111111-1111-1111-1111-111111111111';
+
+    const first = await service.createAddress(userId, {
+      recipientName: 'Khach A',
+      recipientPhone: '0901234567',
+      address: '123 Le Loi',
+      district: 'Quận 1',
+      ward: 'Phường Bến Nghé',
+    });
+    expect(first.isDefault).toBe(true);
+
+    const second = await service.createAddress(userId, {
+      label: 'Công ty',
+      recipientName: 'Khach A',
+      recipientPhone: '0901234567',
+      address: '456 Nguyen Hue',
+      district: 'Quận 1',
+      ward: 'Phường Bến Nghé',
+      isDefault: true,
+    });
+    expect(second.isDefault).toBe(true);
+    expect(addresses[0].isDefault).toBe(false);
+
+    await expect(
+      service.updateAddress('other-user', first.id, { label: 'Hack' }),
+    ).rejects.toThrow('Không tìm thấy địa chỉ');
+
+    await service.deleteAddress(userId, second.id);
+    expect(addresses).toHaveLength(1);
+    expect(addresses[0].isDefault).toBe(true);
+  });
+});

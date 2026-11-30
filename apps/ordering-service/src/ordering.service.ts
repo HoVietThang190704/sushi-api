@@ -28,6 +28,8 @@ import { createHash, randomBytes } from 'crypto';
 import { JwtService } from '@nestjs/jwt';
 
 export const DEFAULT_BRANCH_ID = '00000000-0000-0000-0000-000000000001';
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class OrderingService {
@@ -311,7 +313,7 @@ export class OrderingService {
     };
   }
 
-  async createOrder(dto: CreateOrderDto) {
+  async createOrder(dto: CreateOrderDto, userId?: string) {
     if (!dto.items || dto.items.length === 0) {
       throw new BadRequestException('Đơn hàng phải có ít nhất 1 món');
     }
@@ -411,6 +413,11 @@ export class OrderingService {
       }
     }
 
+    const validUserId =
+      typeof userId === 'string' && UUID_REGEX.test(userId.trim())
+        ? userId.trim()
+        : undefined;
+
     // 5. Save in database transaction
     let order;
     try {
@@ -419,6 +426,7 @@ export class OrderingService {
           data: {
             code,
             branchId,
+            ...(validUserId ? { userId: validUserId } : {}),
             customerName: dto.customerName.trim(),
             customerPhone: dto.customerPhone.trim(),
             customerEmail: dto.customerEmail?.trim(),
@@ -1668,6 +1676,97 @@ export class OrderingService {
       );
     }
 
+    const normalizedHeroBanners: Prisma.InputJsonValue | undefined =
+      dto.heroBanners !== undefined
+        ? dto.heroBanners.map((item) => ({
+            id: item.id.trim(),
+            imageUrl: item.imageUrl.trim(),
+            leadTitle: item.leadTitle?.trim() || '',
+            highlightTitle: item.highlightTitle?.trim() || '',
+            description: item.description?.trim() || '',
+            kanjiWatermark: item.kanjiWatermark?.trim() || '',
+            isActive: item.isActive ?? true,
+          }))
+        : undefined;
+
+    const normalizedCuratedCategories: Prisma.InputJsonValue | undefined =
+      dto.curatedCategories !== undefined
+        ? dto.curatedCategories.map((item) => ({
+            id: item.id.trim(),
+            title: item.title.trim(),
+            japanese: item.japanese?.trim() || '',
+            desc: item.desc?.trim() || '',
+            imageUrl: item.imageUrl.trim(),
+            targetCategory: item.targetCategory?.trim() || '',
+            isActive: item.isActive ?? true,
+          }))
+        : undefined;
+
+    const normalizedCulinaryNews: Prisma.InputJsonValue | undefined =
+      dto.culinaryNews !== undefined
+        ? dto.culinaryNews.map((item) => ({
+            id: item.id.trim(),
+            title: item.title.trim(),
+            date: item.date?.trim() || '',
+            tag: item.tag?.trim() || '',
+            imageUrl: item.imageUrl.trim(),
+            summary: item.summary?.trim() || '',
+            isActive: item.isActive ?? true,
+          }))
+        : undefined;
+
+    const normalizedBrandStory: Prisma.InputJsonValue | undefined =
+      dto.brandStory !== undefined
+        ? {
+            cardBadge: dto.brandStory.cardBadge?.trim() || '',
+            cardTitle: dto.brandStory.cardTitle?.trim() || '',
+            cardQuote: dto.brandStory.cardQuote?.trim() || '',
+            cardSignature: dto.brandStory.cardSignature?.trim() || '',
+            cardKanji: dto.brandStory.cardKanji?.trim() || '',
+            storyLabel: dto.brandStory.storyLabel?.trim() || '',
+            storyHeading: dto.brandStory.storyHeading?.trim() || '',
+            storyParagraph1: dto.brandStory.storyParagraph1?.trim() || '',
+            storyParagraph2: dto.brandStory.storyParagraph2?.trim() || '',
+            pillars: Array.isArray(dto.brandStory.pillars)
+              ? dto.brandStory.pillars.map((p) => ({
+                  title: p.title?.trim() || '',
+                  description: p.description?.trim() || '',
+                }))
+              : [],
+            craftTiles: Array.isArray(dto.brandStory.craftTiles)
+              ? dto.brandStory.craftTiles.map((t) => ({
+                  imageUrl: t.imageUrl?.trim() || '',
+                  caption: t.caption?.trim() || '',
+                }))
+              : [],
+          }
+        : undefined;
+
+    const normalizedFooterConfig: Prisma.InputJsonValue | undefined =
+      dto.footerConfig !== undefined
+        ? {
+            patternPreset: dto.footerConfig.patternPreset?.trim() || 'seigaiha',
+            customBgImageUrl: dto.footerConfig.customBgImageUrl?.trim() || '',
+            bgColor: dto.footerConfig.bgColor?.trim() || '#0b0e14',
+            overlayOpacity:
+              typeof dto.footerConfig.overlayOpacity === 'number'
+                ? Math.min(100, Math.max(0, dto.footerConfig.overlayOpacity))
+                : 80,
+            patternOpacity:
+              typeof dto.footerConfig.patternOpacity === 'number'
+                ? Math.min(100, Math.max(5, dto.footerConfig.patternOpacity))
+                : 20,
+            brandDescription:
+              dto.footerConfig.brandDescription?.trim() || '',
+            openingDays: dto.footerConfig.openingDays?.trim() || '',
+            openingHours: dto.footerConfig.openingHours?.trim() || '',
+            closingNote: dto.footerConfig.closingNote?.trim() || '',
+            addressNote: dto.footerConfig.addressNote?.trim() || '',
+            copyrightText: dto.footerConfig.copyrightText?.trim() || '',
+          }
+        : undefined;
+
+    // Touch file to trigger nest watch reload after Prisma client DMMF regeneration
     const updated = await this.prisma.storeConfig.update({
       where: { id: existing.id },
       data: {
@@ -1677,7 +1776,22 @@ export class OrderingService {
         ...(dto.contactPhone !== undefined && {
           contactPhone: dto.contactPhone.trim(),
         }),
-      },
+        ...(normalizedHeroBanners !== undefined && {
+          heroBanners: normalizedHeroBanners,
+        }),
+        ...(normalizedBrandStory !== undefined && {
+          brandStory: normalizedBrandStory,
+        }),
+        ...(normalizedCuratedCategories !== undefined && {
+          curatedCategories: normalizedCuratedCategories,
+        }),
+        ...(normalizedCulinaryNews !== undefined && {
+          culinaryNews: normalizedCulinaryNews,
+        }),
+        ...(normalizedFooterConfig !== undefined && {
+          footerConfig: normalizedFooterConfig,
+        }),
+      } as Prisma.StoreConfigUpdateInput,
     });
 
     try {
@@ -1818,6 +1932,141 @@ export class OrderingService {
       page,
       limit,
       total: total ?? items.length,
+    };
+  }
+
+  async getMyOrders(
+    userId?: string,
+    params?: { page?: number; limit?: number },
+  ) {
+    const validUserId =
+      typeof userId === 'string' && UUID_REGEX.test(userId.trim())
+        ? userId.trim()
+        : undefined;
+    if (!validUserId) {
+      throw new UnauthorizedException(
+        'Vui lòng đăng nhập để xem lịch sử đơn hàng',
+      );
+    }
+
+    const page =
+      params?.page && Number.isFinite(Number(params.page))
+        ? Math.max(1, Math.floor(Number(params.page)))
+        : 1;
+    const limit =
+      params?.limit && Number.isFinite(Number(params.limit))
+        ? Math.min(Math.max(1, Math.floor(Number(params.limit))), 100)
+        : 20;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.OrderWhereInput = { userId: validUserId };
+
+    const [orders, total] = await Promise.all([
+      this.prisma.order.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip,
+        take: limit,
+        include: {
+          items: true,
+          branch: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              address: true,
+              phone: true,
+            },
+          },
+          statusHistories: {
+            orderBy: { createdAt: 'asc' },
+          },
+        },
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+
+    return {
+      items: orders.map((order) => this.sanitizeOrder(order)),
+      total,
+      page,
+      limit,
+    };
+  }
+
+  async getCustomerOrders(
+    userId: string,
+    params?: { page?: number; limit?: number },
+  ) {
+    if (!userId || !UUID_REGEX.test(userId.trim())) {
+      throw new BadRequestException('ID khách hàng không hợp lệ');
+    }
+    const normalizedUserId = userId.trim();
+
+    const page =
+      params?.page && Number.isFinite(Number(params.page))
+        ? Math.max(1, Math.floor(Number(params.page)))
+        : 1;
+    const limit =
+      params?.limit && Number.isFinite(Number(params.limit))
+        ? Math.min(Math.max(1, Math.floor(Number(params.limit))), 100)
+        : 20;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.OrderWhereInput = { userId: normalizedUserId };
+
+    const [orders, total, nonCancelledAgg, completedOrders] = await Promise.all(
+      [
+        this.prisma.order.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip,
+          take: limit,
+          include: {
+            items: true,
+            branch: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                address: true,
+                phone: true,
+              },
+            },
+            statusHistories: {
+              orderBy: { createdAt: 'asc' },
+            },
+          },
+        }),
+        this.prisma.order.count({ where }),
+        this.prisma.order.aggregate({
+          where: {
+            userId: normalizedUserId,
+            status: { not: OrderStatus.CANCELLED },
+          },
+          _sum: { totalAmount: true },
+          _count: { _all: true },
+        }),
+        this.prisma.order.count({
+          where: {
+            userId: normalizedUserId,
+            status: OrderStatus.COMPLETED,
+          },
+        }),
+      ],
+    );
+
+    return {
+      items: orders.map((order) => this.sanitizeOrder(order)),
+      total,
+      page,
+      limit,
+      summary: {
+        totalOrders: total,
+        activeOrders: nonCancelledAgg._count._all,
+        completedOrders,
+        totalSpent: Number(nonCancelledAgg._sum.totalAmount ?? 0),
+      },
     };
   }
 }
