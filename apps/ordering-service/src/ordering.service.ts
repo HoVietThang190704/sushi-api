@@ -1756,8 +1756,7 @@ export class OrderingService {
               typeof dto.footerConfig.patternOpacity === 'number'
                 ? Math.min(100, Math.max(5, dto.footerConfig.patternOpacity))
                 : 20,
-            brandDescription:
-              dto.footerConfig.brandDescription?.trim() || '',
+            brandDescription: dto.footerConfig.brandDescription?.trim() || '',
             openingDays: dto.footerConfig.openingDays?.trim() || '',
             openingHours: dto.footerConfig.openingHours?.trim() || '',
             closingNote: dto.footerConfig.closingNote?.trim() || '',
@@ -1791,7 +1790,7 @@ export class OrderingService {
         ...(normalizedFooterConfig !== undefined && {
           footerConfig: normalizedFooterConfig,
         }),
-      } as Prisma.StoreConfigUpdateInput,
+      },
     });
 
     try {

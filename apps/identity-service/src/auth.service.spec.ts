@@ -237,8 +237,9 @@ describe('AuthService customer registration, profile & addresses', () => {
         findMany: jest.fn(async ({ where }: any) =>
           addresses.filter((a) => a.userId === where.userId),
         ),
-        count: jest.fn(async ({ where }: any) =>
-          addresses.filter((a) => a.userId === where.userId).length,
+        count: jest.fn(
+          async ({ where }: any) =>
+            addresses.filter((a) => a.userId === where.userId).length,
         ),
         updateMany: jest.fn(async ({ where, data }: any) => {
           let count = 0;

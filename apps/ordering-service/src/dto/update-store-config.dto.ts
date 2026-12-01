@@ -140,7 +140,9 @@ export class BrandStoryPillarDto {
 
 export class BrandStoryTileDto {
   @IsString()
-  @IsNotEmpty({ message: 'Vui lòng cung cấp đường dẫn ảnh nghệ thuật (URL/CDN)' })
+  @IsNotEmpty({
+    message: 'Vui lòng cung cấp đường dẫn ảnh nghệ thuật (URL/CDN)',
+  })
   @MaxLength(2000)
   imageUrl!: string;
 
@@ -297,14 +299,18 @@ export class UpdateStoreConfigDto {
 
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(12, { message: 'Tối đa 12 danh mục thực đơn đặc sắc trên trang chủ' })
+  @ArrayMaxSize(12, {
+    message: 'Tối đa 12 danh mục thực đơn đặc sắc trên trang chủ',
+  })
   @ValidateNested({ each: true })
   @Type(() => CuratedCategoryItemDto)
   curatedCategories?: CuratedCategoryItemDto[];
 
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(12, { message: 'Tối đa 12 bài tin tức & khuyến mãi trên trang chủ' })
+  @ArrayMaxSize(12, {
+    message: 'Tối đa 12 bài tin tức & khuyến mãi trên trang chủ',
+  })
   @ValidateNested({ each: true })
   @Type(() => CulinaryNewsItemDto)
   culinaryNews?: CulinaryNewsItemDto[];

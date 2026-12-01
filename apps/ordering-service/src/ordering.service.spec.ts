@@ -1574,7 +1574,8 @@ describe('OrderingService - createOrder', () => {
           heroBanners: [
             {
               id: ' slide-1 ',
-              imageUrl: ' https://res.cloudinary.com/demo/image/upload/banner1.webp ',
+              imageUrl:
+                ' https://res.cloudinary.com/demo/image/upload/banner1.webp ',
               leadTitle: ' Ưu đãi đặc biệt ',
               highlightTitle: ' Sashimi Cá Hồi Na Uy ',
               description: ' Giảm 15% cho đơn đặt trực tuyến ',
@@ -1592,7 +1593,8 @@ describe('OrderingService - createOrder', () => {
           heroBanners: [
             {
               id: 'slide-1',
-              imageUrl: 'https://res.cloudinary.com/demo/image/upload/banner1.webp',
+              imageUrl:
+                'https://res.cloudinary.com/demo/image/upload/banner1.webp',
               leadTitle: 'Ưu đãi đặc biệt',
               highlightTitle: 'Sashimi Cá Hồi Na Uy',
               description: 'Giảm 15% cho đơn đặt trực tuyến',
@@ -1628,7 +1630,8 @@ describe('OrderingService - createOrder', () => {
               title: 'SASHIMI',
               japanese: '刺身',
               desc: 'Hải sản tươi sống',
-              imageUrl: 'https://res.cloudinary.com/demo/image/upload/cat1.webp',
+              imageUrl:
+                'https://res.cloudinary.com/demo/image/upload/cat1.webp',
               targetCategory: 'sashimi',
               isActive: true,
             },
@@ -1639,7 +1642,8 @@ describe('OrderingService - createOrder', () => {
               title: 'Ưu đãi mùa thu',
               date: '21.11.2026',
               tag: 'Khuyến mãi',
-              imageUrl: 'https://res.cloudinary.com/demo/image/upload/news1.webp',
+              imageUrl:
+                'https://res.cloudinary.com/demo/image/upload/news1.webp',
               summary: 'Giảm 20% tất cả combo',
               isActive: true,
             },
@@ -1654,7 +1658,8 @@ describe('OrderingService - createOrder', () => {
               title: ' SASHIMI ',
               japanese: ' 刺身 ',
               desc: ' Hải sản tươi sống ',
-              imageUrl: ' https://res.cloudinary.com/demo/image/upload/cat1.webp ',
+              imageUrl:
+                ' https://res.cloudinary.com/demo/image/upload/cat1.webp ',
               targetCategory: ' sashimi ',
               isActive: true,
             },
@@ -1665,7 +1670,8 @@ describe('OrderingService - createOrder', () => {
               title: ' Ưu đãi mùa thu ',
               date: ' 21.11.2026 ',
               tag: ' Khuyến mãi ',
-              imageUrl: ' https://res.cloudinary.com/demo/image/upload/news1.webp ',
+              imageUrl:
+                ' https://res.cloudinary.com/demo/image/upload/news1.webp ',
               summary: ' Giảm 20% tất cả combo ',
               isActive: true,
             },
@@ -1683,7 +1689,8 @@ describe('OrderingService - createOrder', () => {
               title: 'SASHIMI',
               japanese: '刺身',
               desc: 'Hải sản tươi sống',
-              imageUrl: 'https://res.cloudinary.com/demo/image/upload/cat1.webp',
+              imageUrl:
+                'https://res.cloudinary.com/demo/image/upload/cat1.webp',
               targetCategory: 'sashimi',
               isActive: true,
             },
@@ -1694,7 +1701,8 @@ describe('OrderingService - createOrder', () => {
               title: 'Ưu đãi mùa thu',
               date: '21.11.2026',
               tag: 'Khuyến mãi',
-              imageUrl: 'https://res.cloudinary.com/demo/image/upload/news1.webp',
+              imageUrl:
+                'https://res.cloudinary.com/demo/image/upload/news1.webp',
               summary: 'Giảm 20% tất cả combo',
               isActive: true,
             },
@@ -1751,7 +1759,8 @@ describe('OrderingService - createOrder', () => {
             openingHours: ' 10:00 - 22:00 hàng ngày ',
             closingNote: ' (Nhận đơn giao hàng đến 21:30) ',
             addressNote: ' Giao hàng tận nơi TP.HCM ',
-            copyrightText: ' © 2026 HANBI SUSHI Platform. All rights reserved. ',
+            copyrightText:
+              ' © 2026 HANBI SUSHI Platform. All rights reserved. ',
           },
         },
         'SUPER_ADMIN',
@@ -3590,9 +3599,10 @@ describe('OrderingService - createOrder', () => {
           findUnique: jest.fn(),
           findMany: jest.fn().mockResolvedValue([]),
           count: jest.fn().mockResolvedValue(0),
-          aggregate: jest
-            .fn()
-            .mockResolvedValue({ _sum: { totalAmount: 0 }, _count: { _all: 0 } }),
+          aggregate: jest.fn().mockResolvedValue({
+            _sum: { totalAmount: 0 },
+            _count: { _all: 0 },
+          }),
         },
         $transaction: jest.fn(),
       };
@@ -3694,9 +3704,7 @@ describe('OrderingService - createOrder', () => {
           statusHistories: [],
         },
       ]);
-      prisma.order.count
-        .mockResolvedValueOnce(3)
-        .mockResolvedValueOnce(2);
+      prisma.order.count.mockResolvedValueOnce(3).mockResolvedValueOnce(2);
       prisma.order.aggregate.mockResolvedValue({
         _sum: { totalAmount: 450000 },
         _count: { _all: 2 },
