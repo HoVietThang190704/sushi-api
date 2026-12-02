@@ -10,8 +10,18 @@ set -euo pipefail
 MODE="${1:-start}"
 
 if [[ "$MODE" == "migrate" ]]; then
-  echo "[api-entrypoint] Running Prisma production migrations..."
-  prisma migrate deploy
+  echo "[api-entrypoint] Checking database schema state..."
+  if node -e "const {PrismaClient}=require('@prisma/client');const p=new PrismaClient();p.\$queryRawUnsafe(\"SELECT to_regclass('identity.users')::text AS t\").then(r=>process.exit(r[0]?.t?0:2)).catch(()=>process.exit(1)).finally(()=>p.\$disconnect())"; then
+    echo "[api-entrypoint] Existing schema detected — running Prisma production migrations..."
+    prisma migrate deploy
+  else
+    echo "[api-entrypoint] Brand-new database detected — bootstrapping baseline schema via prisma db push..."
+    printf 'DROP TABLE IF EXISTS public._prisma_migrations;\n' | prisma db execute --stdin --schema prisma/schema.prisma || true
+    prisma db push --skip-generate
+    for d in prisma/migrations/*/; do
+      [[ -d "$d" ]] && prisma migrate resolve --applied "$(basename "$d")"
+    done
+  fi
   echo "[api-entrypoint] Ensuring initial SUPER_ADMIN account & default config..."
   node prisma/seed-admin.js
   echo "[api-entrypoint] Database migration & bootstrap seed completed."
