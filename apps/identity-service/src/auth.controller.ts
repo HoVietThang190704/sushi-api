@@ -166,21 +166,29 @@ export class AuthController {
     return { message: 'Logged out successfully' };
   }
 
+  private isCookieSecure(): boolean {
+    if (process.env.COOKIE_SECURE !== undefined) {
+      return process.env.COOKIE_SECURE === 'true';
+    }
+    return process.env.NODE_ENV === 'production';
+  }
+
   private setTokenCookies(
     response: Response,
     accessToken: string,
     refreshToken: string,
   ) {
+    const secure = this.isCookieSecure();
     response.cookie('access_token', accessToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure,
       sameSite: 'lax',
       maxAge: 15 * 60 * 1000, // 15 phút
     });
 
     response.cookie('refresh_token', refreshToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure,
       sameSite: 'lax',
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 ngày
     });

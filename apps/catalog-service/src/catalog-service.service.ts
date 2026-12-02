@@ -323,10 +323,7 @@ export class CatalogServiceService {
         include: {
           category: true,
         },
-        orderBy: [
-          { category: { sortOrder: 'asc' } },
-          { createdAt: 'desc' },
-        ],
+        orderBy: [{ category: { sortOrder: 'asc' } }, { createdAt: 'desc' }],
       }),
     );
   }

@@ -221,7 +221,9 @@ export class AuthService {
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
-        ...(dto.fullName !== undefined ? { fullName: dto.fullName.trim() } : {}),
+        ...(dto.fullName !== undefined
+          ? { fullName: dto.fullName.trim() }
+          : {}),
         ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}),
       },
       select: {
@@ -314,9 +316,7 @@ export class AuthService {
           ...(dto.recipientPhone !== undefined
             ? { recipientPhone: dto.recipientPhone.trim() }
             : {}),
-          ...(dto.address !== undefined
-            ? { address: dto.address.trim() }
-            : {}),
+          ...(dto.address !== undefined ? { address: dto.address.trim() } : {}),
           ...(dto.province !== undefined
             ? { province: dto.province.trim() || 'TP. Hồ Chí Minh' }
             : {}),
