@@ -1787,6 +1787,71 @@ describe('OrderingService - createOrder', () => {
       expect((result as any).footerConfig.patternPreset).toBe('asanoha');
     });
 
+    it('should normalize and persist backgroundConfig with overlay and scope when super admin updates store background', async () => {
+      const existingConfig = {
+        id: 'cfg-1',
+        key: 'DEFAULT',
+        customerOrderingEnabled: true,
+        contactPhone: '0988888888',
+        heroBanners: null,
+        curatedCategories: null,
+        culinaryNews: null,
+        footerConfig: null,
+        backgroundConfig: null,
+      };
+      jest
+        .spyOn(prisma.storeConfig, 'findUnique')
+        .mockResolvedValue(existingConfig as any);
+      const updateSpy = jest
+        .spyOn(prisma.storeConfig, 'update')
+        .mockResolvedValue({
+          ...existingConfig,
+          backgroundConfig: {
+            patternPreset: 'custom',
+            customBgImageUrl: 'https://res.cloudinary.com/demo/image/upload/bg.jpg',
+            imageSizing: 'cover',
+            overlayOpacity: 86,
+            blurPx: 4,
+            patternOpacity: 14,
+            scope: 'home_menu',
+          },
+        } as any);
+
+      const result = await service.updateStoreConfig(
+        {
+          backgroundConfig: {
+            patternPreset: ' custom ',
+            customBgImageUrl:
+              ' https://res.cloudinary.com/demo/image/upload/bg.jpg ',
+            imageSizing: 'cover',
+            overlayOpacity: 86,
+            blurPx: 4,
+            patternOpacity: 14,
+            scope: 'home_menu',
+          },
+        },
+        'SUPER_ADMIN',
+      );
+
+      expect(updateSpy).toHaveBeenCalledWith({
+        where: { id: 'cfg-1' },
+        data: {
+          backgroundConfig: {
+            patternPreset: 'custom',
+            customBgImageUrl:
+              'https://res.cloudinary.com/demo/image/upload/bg.jpg',
+            imageSizing: 'cover',
+            overlayOpacity: 86,
+            blurPx: 4,
+            patternOpacity: 14,
+            scope: 'home_menu',
+          },
+        },
+      });
+      expect((result as any).backgroundConfig.patternPreset).toBe('custom');
+      expect((result as any).backgroundConfig.overlayOpacity).toBe(86);
+    });
+
     it('should return updated config and not throw when rabbitmq publish fails', async () => {
       const existingConfig = {
         id: 'cfg-1',

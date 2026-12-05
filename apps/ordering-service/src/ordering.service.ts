@@ -1765,6 +1765,37 @@ export class OrderingService {
           }
         : undefined;
 
+    const normalizedBackgroundConfig: Prisma.InputJsonValue | undefined =
+      dto.backgroundConfig !== undefined
+        ? {
+            patternPreset:
+              dto.backgroundConfig.patternPreset?.trim() || 'none',
+            customBgImageUrl:
+              dto.backgroundConfig.customBgImageUrl?.trim() || '',
+            imageSizing:
+              dto.backgroundConfig.imageSizing === 'repeat'
+                ? 'repeat'
+                : 'cover',
+            overlayOpacity:
+              typeof dto.backgroundConfig.overlayOpacity === 'number'
+                ? Math.min(96, Math.max(50, dto.backgroundConfig.overlayOpacity))
+                : 88,
+            blurPx:
+              typeof dto.backgroundConfig.blurPx === 'number'
+                ? Math.min(16, Math.max(0, dto.backgroundConfig.blurPx))
+                : 0,
+            patternOpacity:
+              typeof dto.backgroundConfig.patternOpacity === 'number'
+                ? Math.min(60, Math.max(5, dto.backgroundConfig.patternOpacity))
+                : 14,
+            scope:
+              dto.backgroundConfig.scope === 'home' ||
+              dto.backgroundConfig.scope === 'all'
+                ? dto.backgroundConfig.scope
+                : 'home_menu',
+          }
+        : undefined;
+
     // Touch file to trigger nest watch reload after Prisma client DMMF regeneration
     const updated = await this.prisma.storeConfig.update({
       where: { id: existing.id },
@@ -1789,6 +1820,9 @@ export class OrderingService {
         }),
         ...(normalizedFooterConfig !== undefined && {
           footerConfig: normalizedFooterConfig,
+        }),
+        ...(normalizedBackgroundConfig !== undefined && {
+          backgroundConfig: normalizedBackgroundConfig,
         }),
       },
     });
