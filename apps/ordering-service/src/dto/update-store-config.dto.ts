@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -221,7 +222,10 @@ export class FooterConfigDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(8192, {
+    message:
+      'Đường dẫn ảnh nền chân trang quá dài. Vui lòng bấm "Chọn ảnh từ máy" để tải lên CDN hoặc dùng link ảnh trực tiếp (https://...)',
+  })
   customBgImageUrl?: string;
 
   @IsOptional()
@@ -272,6 +276,49 @@ export class FooterConfigDto {
   copyrightText?: string;
 }
 
+export class StoreBackgroundConfigDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  patternPreset?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(8192, {
+    message:
+      'Đường dẫn ảnh nền cửa hàng quá dài. Vui lòng bấm "Chọn ảnh từ máy" để tải lên CDN hoặc dùng link ảnh trực tiếp (https://...)',
+  })
+  customBgImageUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(['cover', 'repeat'])
+  imageSizing?: 'cover' | 'repeat';
+
+  @IsOptional()
+  @IsNumber()
+  @Min(50)
+  @Max(96)
+  overlayOpacity?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(16)
+  blurPx?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(5)
+  @Max(60)
+  patternOpacity?: number;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(['home', 'home_menu', 'all'])
+  scope?: 'home' | 'home_menu' | 'all';
+}
+
 export class UpdateStoreConfigDto {
   @IsOptional()
   @IsBoolean()
@@ -319,4 +366,9 @@ export class UpdateStoreConfigDto {
   @ValidateNested()
   @Type(() => FooterConfigDto)
   footerConfig?: FooterConfigDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => StoreBackgroundConfigDto)
+  backgroundConfig?: StoreBackgroundConfigDto;
 }
