@@ -1852,6 +1852,55 @@ describe('OrderingService - createOrder', () => {
       expect((result as any).backgroundConfig.overlayOpacity).toBe(86);
     });
 
+    it('should normalize and persist brandingConfig when super admin updates favicon and site metadata', async () => {
+      const existingConfig = {
+        id: 'cfg-1',
+        key: 'DEFAULT',
+        customerOrderingEnabled: true,
+        contactPhone: '0988888888',
+        brandingConfig: null,
+      };
+      jest
+        .spyOn(prisma.storeConfig, 'findUnique')
+        .mockResolvedValue(existingConfig as any);
+      const updateSpy = jest
+        .spyOn(prisma.storeConfig, 'update')
+        .mockResolvedValue({
+          ...existingConfig,
+          brandingConfig: {
+            faviconUrl: 'https://res.cloudinary.com/demo/image/upload/favicon.png',
+            siteTitle: 'Hanbi Sushi | Ngon Chuẩn Nhật',
+            siteDescription: 'Đặt món sushi giao tận nơi',
+          },
+        } as any);
+
+      const result = await service.updateStoreConfig(
+        {
+          brandingConfig: {
+            faviconUrl:
+              ' https://res.cloudinary.com/demo/image/upload/favicon.png ',
+            siteTitle: ' Hanbi Sushi | Ngon Chuẩn Nhật ',
+            siteDescription: ' Đặt món sushi giao tận nơi ',
+          },
+        },
+        'SUPER_ADMIN',
+      );
+
+      expect(updateSpy).toHaveBeenCalledWith({
+        where: { id: 'cfg-1' },
+        data: {
+          brandingConfig: {
+            faviconUrl: 'https://res.cloudinary.com/demo/image/upload/favicon.png',
+            siteTitle: 'Hanbi Sushi | Ngon Chuẩn Nhật',
+            siteDescription: 'Đặt món sushi giao tận nơi',
+          },
+        },
+      });
+      expect((result as any).brandingConfig.siteTitle).toBe(
+        'Hanbi Sushi | Ngon Chuẩn Nhật',
+      );
+    });
+
     it('should return updated config and not throw when rabbitmq publish fails', async () => {
       const existingConfig = {
         id: 'cfg-1',

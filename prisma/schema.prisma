@@ -479,6 +479,7 @@ model StoreConfig {
   culinaryNews            Json?    @map("culinary_news")
   footerConfig            Json?    @map("footer_config")
   backgroundConfig        Json?    @map("background_config")
+  brandingConfig          Json?    @map("branding_config")
   createdAt               DateTime @default(now()) @map("created_at")
   updatedAt               DateTime @updatedAt @map("updated_at")
 
