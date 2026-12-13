@@ -319,6 +319,26 @@ export class StoreBackgroundConfigDto {
   scope?: 'home' | 'home_menu' | 'all';
 }
 
+export class StoreBrandingConfigDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(8192, {
+    message:
+      'Đường dẫn Favicon quá dài. Vui lòng tải ảnh lên CDN hoặc dùng link ảnh trực tiếp (https://...)',
+  })
+  faviconUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  siteTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  siteDescription?: string;
+}
+
 export class UpdateStoreConfigDto {
   @IsOptional()
   @IsBoolean()
@@ -371,4 +391,9 @@ export class UpdateStoreConfigDto {
   @ValidateNested()
   @Type(() => StoreBackgroundConfigDto)
   backgroundConfig?: StoreBackgroundConfigDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => StoreBrandingConfigDto)
+  brandingConfig?: StoreBrandingConfigDto;
 }

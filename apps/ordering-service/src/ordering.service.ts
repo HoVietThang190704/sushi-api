@@ -1796,6 +1796,15 @@ export class OrderingService {
           }
         : undefined;
 
+    const normalizedBrandingConfig: Prisma.InputJsonValue | undefined =
+      dto.brandingConfig !== undefined
+        ? {
+            faviconUrl: dto.brandingConfig.faviconUrl?.trim() || '',
+            siteTitle: dto.brandingConfig.siteTitle?.trim() || '',
+            siteDescription: dto.brandingConfig.siteDescription?.trim() || '',
+          }
+        : undefined;
+
     // Touch file to trigger nest watch reload after Prisma client DMMF regeneration
     const updated = await this.prisma.storeConfig.update({
       where: { id: existing.id },
@@ -1823,6 +1832,9 @@ export class OrderingService {
         }),
         ...(normalizedBackgroundConfig !== undefined && {
           backgroundConfig: normalizedBackgroundConfig,
+        }),
+        ...(normalizedBrandingConfig !== undefined && {
+          brandingConfig: normalizedBrandingConfig,
         }),
       },
     });
