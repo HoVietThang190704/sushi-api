@@ -18,6 +18,7 @@ enum UserRole {
   BRANCH_MANAGER
   CASHIER
   KITCHEN_STAFF
+  SHIPPER
   CUSTOMER
 
   @@schema("identity")
@@ -391,6 +392,7 @@ model Order {
   branchId         String        @map("branch_id") @db.Uuid
   branch           Branch?       @relation(fields: [branchId], references: [id])
   userId           String?       @map("user_id") @db.Uuid
+  shipperId        String?       @map("shipper_id") @db.Uuid
   customerName     String        @map("customer_name") @db.VarChar(120)
   customerPhone    String        @map("customer_phone") @db.VarChar(30)
   customerEmail    String?       @map("customer_email") @db.VarChar(255)
@@ -419,6 +421,7 @@ model Order {
   @@index([customerPhone])
   @@index([status, createdAt])
   @@index([userId, createdAt])
+  @@index([shipperId, status])
   @@map("orders")
   @@schema("ordering")
 }

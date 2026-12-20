@@ -6,13 +6,16 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { STAFF_ROLES } from '../staff-policy';
+
+const PG_UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -38,7 +41,8 @@ export class CreateStaffDto {
   role!: string;
 
   @IsOptional()
-  @IsUUID()
+  @IsString()
+  @Matches(PG_UUID_REGEX, { message: 'Mã chi nhánh không hợp lệ' })
   branchId?: string;
 }
 
@@ -61,7 +65,8 @@ export class UpdateStaffDto {
   role?: string;
 
   @IsOptional()
-  @IsUUID()
+  @IsString()
+  @Matches(PG_UUID_REGEX, { message: 'Mã chi nhánh không hợp lệ' })
   branchId?: string;
 }
 
@@ -72,7 +77,8 @@ export class UpdateStaffStatusDto {
 
 export class ListStaffQueryDto {
   @IsOptional()
-  @IsUUID()
+  @IsString()
+  @Matches(PG_UUID_REGEX, { message: 'Mã chi nhánh không hợp lệ' })
   branchId?: string;
 
   @IsOptional()
