@@ -133,7 +133,7 @@ export class OrderingController {
   }
 
   @Get()
-  @Roles('SUPER_ADMIN', 'BRANCH_MANAGER', 'CASHIER', 'KITCHEN_STAFF')
+  @Roles('SUPER_ADMIN', 'BRANCH_MANAGER', 'CASHIER', 'KITCHEN_STAFF', 'SHIPPER')
   @UseGuards(RolesGuard)
   async getOrders(
     @Query() query: GetOrdersDto,
@@ -145,7 +145,7 @@ export class OrderingController {
   }
 
   @Patch(':id/status')
-  @Roles('SUPER_ADMIN', 'BRANCH_MANAGER', 'CASHIER', 'KITCHEN_STAFF')
+  @Roles('SUPER_ADMIN', 'BRANCH_MANAGER', 'CASHIER', 'KITCHEN_STAFF', 'SHIPPER')
   @UseGuards(RolesGuard)
   async updateStatus(
     @Param('id') id: string,

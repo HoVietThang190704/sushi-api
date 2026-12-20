@@ -40,7 +40,7 @@ export class OrderingService {
     private readonly rabbitmqService: RabbitMQService,
     private readonly jwtService: JwtService,
     private readonly shippingService: ShippingService,
-  ) {}
+  ) { }
 
   private generateOrderCode(): string {
     const now = new Date();
@@ -847,9 +847,9 @@ export class OrderingService {
     const updated = await this.prisma.$transaction(async (tx) => {
       const current = tx.order?.findUnique
         ? await tx.order.findUnique({
-            where: { id: order.id },
-            select: { id: true, status: true, code: true, branchId: true },
-          })
+          where: { id: order.id },
+          select: { id: true, status: true, code: true, branchId: true },
+        })
         : order;
 
       if (
@@ -956,7 +956,8 @@ export class OrderingService {
       } else if (
         user.role === 'BRANCH_MANAGER' ||
         user.role === 'CASHIER' ||
-        user.role === 'KITCHEN_STAFF'
+        user.role === 'KITCHEN_STAFF' ||
+        user.role === 'SHIPPER'
       ) {
         if (!user.branchId) {
           throw new ForbiddenException(
@@ -1004,6 +1005,30 @@ export class OrderingService {
           if (!allowedKitchenStatuses.includes(toStatus)) {
             throw new ForbiddenException(
               'Nhân viên bếp chỉ có quyền Chế biến (PREPARING) hoặc Chế biến xong (READY_FOR_PICKUP)!',
+            );
+          }
+        } else if (user.role === 'SHIPPER') {
+          const shipperId = user.sub || user.id;
+          if (!shipperId) {
+            throw new UnauthorizedException(
+              'Không xác định được định danh tài khoản Shipper!',
+            );
+          }
+          if (toStatus === OrderStatus.DELIVERING) {
+            if (order.shipperId && order.shipperId !== shipperId) {
+              throw new ConflictException(
+                'Đơn hàng này đã được shipper khác nhận giao!',
+              );
+            }
+          } else if (toStatus === OrderStatus.COMPLETED) {
+            if (!order.shipperId || order.shipperId !== shipperId) {
+              throw new ForbiddenException(
+                'Chỉ shipper đang giao đơn này mới có quyền xác nhận hoàn thành!',
+              );
+            }
+          } else {
+            throw new ForbiddenException(
+              'Shipper chỉ có quyền nhận giao (DELIVERING) hoặc hoàn thành đơn (COMPLETED)!',
             );
           }
         }
@@ -1236,13 +1261,13 @@ export class OrderingService {
           const stockRecord = batchedStockMap
             ? (batchedStockMap.get(req.ingredientId) ?? null)
             : await this.prisma.warehouseStock.findUnique({
-                where: {
-                  warehouseId_ingredientId: {
-                    warehouseId,
-                    ingredientId: req.ingredientId,
-                  },
+              where: {
+                warehouseId_ingredientId: {
+                  warehouseId,
+                  ingredientId: req.ingredientId,
                 },
-              });
+              },
+            });
 
           const available = stockRecord ? Number(stockRecord.currentStock) : 0;
           if (available < req.quantity) {
@@ -1275,9 +1300,9 @@ export class OrderingService {
         // Kiểm tra concurrency: đảm bảo trạng thái đơn không bị thay đổi bởi thao tác khác
         const currentOrder = tx.order?.findUnique
           ? await tx.order.findUnique({
-              where: { id: orderId },
-              select: { id: true, status: true, code: true, branchId: true },
-            })
+            where: { id: orderId },
+            select: { id: true, status: true, code: true, branchId: true },
+          })
           : order;
 
         if (!currentOrder || currentOrder.status !== order.status) {
@@ -1286,14 +1311,31 @@ export class OrderingService {
           );
         }
 
+        const actorId = user?.sub || user?.id;
+        const isShipperClaim =
+          user?.role === 'SHIPPER' && toStatus === OrderStatus.DELIVERING;
+        const isShipperComplete =
+          user?.role === 'SHIPPER' && toStatus === OrderStatus.COMPLETED;
+        const isCodOrder = ['CASH', 'COD'].includes(
+          order.paymentMethod?.toUpperCase() || '',
+        );
+        const markCodPaid =
+          isShipperComplete &&
+          isCodOrder &&
+          order.paymentStatus !== PaymentStatus.PAID;
+
         if (tx.order?.updateMany) {
           const updateCount = await tx.order.updateMany({
             where: {
               id: orderId,
               status: order.status,
+              ...(isShipperClaim ? { shipperId: null } : {}),
+              ...(isShipperComplete ? { shipperId: actorId } : {}),
             },
             data: {
               status: toStatus,
+              ...(isShipperClaim ? { shipperId: actorId } : {}),
+              ...(markCodPaid ? { paymentStatus: PaymentStatus.PAID } : {}),
             },
           });
           if (updateCount && updateCount.count === 0) {
@@ -1311,8 +1353,8 @@ export class OrderingService {
           // Đảm bảo idempotent trong transaction
           const txExistingDeduction = tx.orderRecipeDeduction?.findUnique
             ? await tx.orderRecipeDeduction.findUnique({
-                where: { orderId: order.id },
-              })
+              where: { orderId: order.id },
+            })
             : null;
           if (txExistingDeduction) {
             throw new BadRequestException(
@@ -1430,6 +1472,8 @@ export class OrderingService {
           where: { id: orderId },
           data: {
             status: toStatus,
+            ...(isShipperClaim ? { shipperId: actorId } : {}),
+            ...(markCodPaid ? { paymentStatus: PaymentStatus.PAID } : {}),
           },
         });
 
@@ -1679,130 +1723,130 @@ export class OrderingService {
     const normalizedHeroBanners: Prisma.InputJsonValue | undefined =
       dto.heroBanners !== undefined
         ? dto.heroBanners.map((item) => ({
-            id: item.id.trim(),
-            imageUrl: item.imageUrl.trim(),
-            leadTitle: item.leadTitle?.trim() || '',
-            highlightTitle: item.highlightTitle?.trim() || '',
-            description: item.description?.trim() || '',
-            kanjiWatermark: item.kanjiWatermark?.trim() || '',
-            isActive: item.isActive ?? true,
-          }))
+          id: item.id.trim(),
+          imageUrl: item.imageUrl.trim(),
+          leadTitle: item.leadTitle?.trim() || '',
+          highlightTitle: item.highlightTitle?.trim() || '',
+          description: item.description?.trim() || '',
+          kanjiWatermark: item.kanjiWatermark?.trim() || '',
+          isActive: item.isActive ?? true,
+        }))
         : undefined;
 
     const normalizedCuratedCategories: Prisma.InputJsonValue | undefined =
       dto.curatedCategories !== undefined
         ? dto.curatedCategories.map((item) => ({
-            id: item.id.trim(),
-            title: item.title.trim(),
-            japanese: item.japanese?.trim() || '',
-            desc: item.desc?.trim() || '',
-            imageUrl: item.imageUrl.trim(),
-            targetCategory: item.targetCategory?.trim() || '',
-            isActive: item.isActive ?? true,
-          }))
+          id: item.id.trim(),
+          title: item.title.trim(),
+          japanese: item.japanese?.trim() || '',
+          desc: item.desc?.trim() || '',
+          imageUrl: item.imageUrl.trim(),
+          targetCategory: item.targetCategory?.trim() || '',
+          isActive: item.isActive ?? true,
+        }))
         : undefined;
 
     const normalizedCulinaryNews: Prisma.InputJsonValue | undefined =
       dto.culinaryNews !== undefined
         ? dto.culinaryNews.map((item) => ({
-            id: item.id.trim(),
-            title: item.title.trim(),
-            date: item.date?.trim() || '',
-            tag: item.tag?.trim() || '',
-            imageUrl: item.imageUrl.trim(),
-            summary: item.summary?.trim() || '',
-            isActive: item.isActive ?? true,
-          }))
+          id: item.id.trim(),
+          title: item.title.trim(),
+          date: item.date?.trim() || '',
+          tag: item.tag?.trim() || '',
+          imageUrl: item.imageUrl.trim(),
+          summary: item.summary?.trim() || '',
+          isActive: item.isActive ?? true,
+        }))
         : undefined;
 
     const normalizedBrandStory: Prisma.InputJsonValue | undefined =
       dto.brandStory !== undefined
         ? {
-            cardBadge: dto.brandStory.cardBadge?.trim() || '',
-            cardTitle: dto.brandStory.cardTitle?.trim() || '',
-            cardQuote: dto.brandStory.cardQuote?.trim() || '',
-            cardSignature: dto.brandStory.cardSignature?.trim() || '',
-            cardKanji: dto.brandStory.cardKanji?.trim() || '',
-            storyLabel: dto.brandStory.storyLabel?.trim() || '',
-            storyHeading: dto.brandStory.storyHeading?.trim() || '',
-            storyParagraph1: dto.brandStory.storyParagraph1?.trim() || '',
-            storyParagraph2: dto.brandStory.storyParagraph2?.trim() || '',
-            pillars: Array.isArray(dto.brandStory.pillars)
-              ? dto.brandStory.pillars.map((p) => ({
-                  title: p.title?.trim() || '',
-                  description: p.description?.trim() || '',
-                }))
-              : [],
-            craftTiles: Array.isArray(dto.brandStory.craftTiles)
-              ? dto.brandStory.craftTiles.map((t) => ({
-                  imageUrl: t.imageUrl?.trim() || '',
-                  caption: t.caption?.trim() || '',
-                }))
-              : [],
-          }
+          cardBadge: dto.brandStory.cardBadge?.trim() || '',
+          cardTitle: dto.brandStory.cardTitle?.trim() || '',
+          cardQuote: dto.brandStory.cardQuote?.trim() || '',
+          cardSignature: dto.brandStory.cardSignature?.trim() || '',
+          cardKanji: dto.brandStory.cardKanji?.trim() || '',
+          storyLabel: dto.brandStory.storyLabel?.trim() || '',
+          storyHeading: dto.brandStory.storyHeading?.trim() || '',
+          storyParagraph1: dto.brandStory.storyParagraph1?.trim() || '',
+          storyParagraph2: dto.brandStory.storyParagraph2?.trim() || '',
+          pillars: Array.isArray(dto.brandStory.pillars)
+            ? dto.brandStory.pillars.map((p) => ({
+              title: p.title?.trim() || '',
+              description: p.description?.trim() || '',
+            }))
+            : [],
+          craftTiles: Array.isArray(dto.brandStory.craftTiles)
+            ? dto.brandStory.craftTiles.map((t) => ({
+              imageUrl: t.imageUrl?.trim() || '',
+              caption: t.caption?.trim() || '',
+            }))
+            : [],
+        }
         : undefined;
 
     const normalizedFooterConfig: Prisma.InputJsonValue | undefined =
       dto.footerConfig !== undefined
         ? {
-            patternPreset: dto.footerConfig.patternPreset?.trim() || 'seigaiha',
-            customBgImageUrl: dto.footerConfig.customBgImageUrl?.trim() || '',
-            bgColor: dto.footerConfig.bgColor?.trim() || '#0b0e14',
-            overlayOpacity:
-              typeof dto.footerConfig.overlayOpacity === 'number'
-                ? Math.min(100, Math.max(0, dto.footerConfig.overlayOpacity))
-                : 80,
-            patternOpacity:
-              typeof dto.footerConfig.patternOpacity === 'number'
-                ? Math.min(100, Math.max(5, dto.footerConfig.patternOpacity))
-                : 20,
-            brandDescription: dto.footerConfig.brandDescription?.trim() || '',
-            openingDays: dto.footerConfig.openingDays?.trim() || '',
-            openingHours: dto.footerConfig.openingHours?.trim() || '',
-            closingNote: dto.footerConfig.closingNote?.trim() || '',
-            addressNote: dto.footerConfig.addressNote?.trim() || '',
-            copyrightText: dto.footerConfig.copyrightText?.trim() || '',
-          }
+          patternPreset: dto.footerConfig.patternPreset?.trim() || 'seigaiha',
+          customBgImageUrl: dto.footerConfig.customBgImageUrl?.trim() || '',
+          bgColor: dto.footerConfig.bgColor?.trim() || '#0b0e14',
+          overlayOpacity:
+            typeof dto.footerConfig.overlayOpacity === 'number'
+              ? Math.min(100, Math.max(0, dto.footerConfig.overlayOpacity))
+              : 80,
+          patternOpacity:
+            typeof dto.footerConfig.patternOpacity === 'number'
+              ? Math.min(100, Math.max(5, dto.footerConfig.patternOpacity))
+              : 20,
+          brandDescription: dto.footerConfig.brandDescription?.trim() || '',
+          openingDays: dto.footerConfig.openingDays?.trim() || '',
+          openingHours: dto.footerConfig.openingHours?.trim() || '',
+          closingNote: dto.footerConfig.closingNote?.trim() || '',
+          addressNote: dto.footerConfig.addressNote?.trim() || '',
+          copyrightText: dto.footerConfig.copyrightText?.trim() || '',
+        }
         : undefined;
 
     const normalizedBackgroundConfig: Prisma.InputJsonValue | undefined =
       dto.backgroundConfig !== undefined
         ? {
-            patternPreset:
-              dto.backgroundConfig.patternPreset?.trim() || 'none',
-            customBgImageUrl:
-              dto.backgroundConfig.customBgImageUrl?.trim() || '',
-            imageSizing:
-              dto.backgroundConfig.imageSizing === 'repeat'
-                ? 'repeat'
-                : 'cover',
-            overlayOpacity:
-              typeof dto.backgroundConfig.overlayOpacity === 'number'
-                ? Math.min(96, Math.max(50, dto.backgroundConfig.overlayOpacity))
-                : 88,
-            blurPx:
-              typeof dto.backgroundConfig.blurPx === 'number'
-                ? Math.min(16, Math.max(0, dto.backgroundConfig.blurPx))
-                : 0,
-            patternOpacity:
-              typeof dto.backgroundConfig.patternOpacity === 'number'
-                ? Math.min(60, Math.max(5, dto.backgroundConfig.patternOpacity))
-                : 14,
-            scope:
-              dto.backgroundConfig.scope === 'home' ||
+          patternPreset:
+            dto.backgroundConfig.patternPreset?.trim() || 'none',
+          customBgImageUrl:
+            dto.backgroundConfig.customBgImageUrl?.trim() || '',
+          imageSizing:
+            dto.backgroundConfig.imageSizing === 'repeat'
+              ? 'repeat'
+              : 'cover',
+          overlayOpacity:
+            typeof dto.backgroundConfig.overlayOpacity === 'number'
+              ? Math.min(96, Math.max(50, dto.backgroundConfig.overlayOpacity))
+              : 88,
+          blurPx:
+            typeof dto.backgroundConfig.blurPx === 'number'
+              ? Math.min(16, Math.max(0, dto.backgroundConfig.blurPx))
+              : 0,
+          patternOpacity:
+            typeof dto.backgroundConfig.patternOpacity === 'number'
+              ? Math.min(60, Math.max(5, dto.backgroundConfig.patternOpacity))
+              : 14,
+          scope:
+            dto.backgroundConfig.scope === 'home' ||
               dto.backgroundConfig.scope === 'all'
-                ? dto.backgroundConfig.scope
-                : 'home_menu',
-          }
+              ? dto.backgroundConfig.scope
+              : 'home_menu',
+        }
         : undefined;
 
     const normalizedBrandingConfig: Prisma.InputJsonValue | undefined =
       dto.brandingConfig !== undefined
         ? {
-            faviconUrl: dto.brandingConfig.faviconUrl?.trim() || '',
-            siteTitle: dto.brandingConfig.siteTitle?.trim() || '',
-            siteDescription: dto.brandingConfig.siteDescription?.trim() || '',
-          }
+          faviconUrl: dto.brandingConfig.faviconUrl?.trim() || '',
+          siteTitle: dto.brandingConfig.siteTitle?.trim() || '',
+          siteDescription: dto.brandingConfig.siteDescription?.trim() || '',
+        }
         : undefined;
 
     // Touch file to trigger nest watch reload after Prisma client DMMF regeneration
@@ -1944,10 +1988,31 @@ export class OrderingService {
       createdAtFilter.lte = this.parseVietnamDateBoundary(params.endDate, true);
     }
 
+    const shipperActorId =
+      user?.role === 'SHIPPER' ? user.sub || user.id : undefined;
+    if (user?.role === 'SHIPPER' && !shipperActorId) {
+      throw new UnauthorizedException(
+        'Không xác định được định danh tài khoản Shipper!',
+      );
+    }
+
     const where: Prisma.OrderWhereInput = {
       status: params?.status,
       paymentStatus: params?.paymentStatus,
       branchId: effectiveBranchId,
+      ...(user?.role === 'SHIPPER'
+        ? {
+          OR: [
+            { status: OrderStatus.READY_FOR_PICKUP, shipperId: null },
+            {
+              status: {
+                in: [OrderStatus.DELIVERING, OrderStatus.COMPLETED],
+              },
+              shipperId: shipperActorId,
+            },
+          ],
+        }
+        : {}),
       ...(Object.keys(createdAtFilter).length > 0
         ? { createdAt: createdAtFilter }
         : {}),
