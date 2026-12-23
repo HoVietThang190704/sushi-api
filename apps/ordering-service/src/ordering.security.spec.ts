@@ -63,6 +63,7 @@ describe('Ordering Security & Role Protection', () => {
       'BRANCH_MANAGER',
       'CASHIER',
       'KITCHEN_STAFF',
+      'SHIPPER',
     ]);
 
     const updateStatusRoles = reflector.get<string[]>(
@@ -74,6 +75,7 @@ describe('Ordering Security & Role Protection', () => {
       'BRANCH_MANAGER',
       'CASHIER',
       'KITCHEN_STAFF',
+      'SHIPPER',
     ]);
 
     const updatePaymentRoles = reflector.get<string[]>(

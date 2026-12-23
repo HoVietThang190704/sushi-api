@@ -53,9 +53,20 @@ describe('staff policy', () => {
         role: 'KITCHEN_STAFF',
         branchId: 'b1',
       });
+      expect(resolveAssignment(manager, 'SHIPPER', undefined)).toEqual({
+        role: 'SHIPPER',
+        branchId: 'b1',
+      });
       expect(() => resolveAssignment(manager, 'KITCHEN_STAFF', 'b2')).toThrow(
         ForbiddenException,
       );
+      expect(() => resolveAssignment(admin, 'SHIPPER', undefined)).toThrow(
+        ForbiddenException,
+      );
+      expect(resolveAssignment(admin, 'SHIPPER', 'b2')).toEqual({
+        role: 'SHIPPER',
+        branchId: 'b2',
+      });
     });
 
     it('manager cannot create managers or super admins', () => {

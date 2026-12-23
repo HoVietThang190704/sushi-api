@@ -6,6 +6,7 @@ export const STAFF_ROLES = [
   'BRANCH_MANAGER',
   'CASHIER',
   'KITCHEN_STAFF',
+  'SHIPPER',
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
@@ -14,12 +15,14 @@ export const BRANCH_BOUND_ROLES: readonly string[] = [
   'BRANCH_MANAGER',
   'CASHIER',
   'KITCHEN_STAFF',
+  'SHIPPER',
 ];
 
 /** Roles a BRANCH_MANAGER may create / manage. */
 export const MANAGER_ASSIGNABLE_ROLES: readonly string[] = [
   'CASHIER',
   'KITCHEN_STAFF',
+  'SHIPPER',
 ];
 
 export interface StaffTarget {

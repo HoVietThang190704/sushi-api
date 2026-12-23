@@ -1808,7 +1808,8 @@ describe('OrderingService - createOrder', () => {
           ...existingConfig,
           backgroundConfig: {
             patternPreset: 'custom',
-            customBgImageUrl: 'https://res.cloudinary.com/demo/image/upload/bg.jpg',
+            customBgImageUrl:
+              'https://res.cloudinary.com/demo/image/upload/bg.jpg',
             imageSizing: 'cover',
             overlayOpacity: 86,
             blurPx: 4,
@@ -1868,7 +1869,8 @@ describe('OrderingService - createOrder', () => {
         .mockResolvedValue({
           ...existingConfig,
           brandingConfig: {
-            faviconUrl: 'https://res.cloudinary.com/demo/image/upload/favicon.png',
+            faviconUrl:
+              'https://res.cloudinary.com/demo/image/upload/favicon.png',
             siteTitle: 'Hanbi Sushi | Ngon Chuẩn Nhật',
             siteDescription: 'Đặt món sushi giao tận nơi',
           },
@@ -1890,7 +1892,8 @@ describe('OrderingService - createOrder', () => {
         where: { id: 'cfg-1' },
         data: {
           brandingConfig: {
-            faviconUrl: 'https://res.cloudinary.com/demo/image/upload/favicon.png',
+            faviconUrl:
+              'https://res.cloudinary.com/demo/image/upload/favicon.png',
             siteTitle: 'Hanbi Sushi | Ngon Chuẩn Nhật',
             siteDescription: 'Đặt món sushi giao tận nơi',
           },
@@ -3831,6 +3834,199 @@ describe('OrderingService - createOrder', () => {
         completedOrders: 2,
         totalSpent: 450000,
       });
+    });
+  });
+
+  describe('OrderingService - SHIPPER delivery workflow', () => {
+    let service: OrderingService;
+    let prisma: any;
+    const shipperUser = {
+      sub: 'shipper-1',
+      email: 'shipper1@sushi.vn',
+      role: 'SHIPPER' as const,
+      branchId: 'branch-1',
+    };
+
+    beforeEach(() => {
+      prisma = {
+        order: {
+          findUnique: jest.fn(),
+          findMany: jest.fn().mockResolvedValue([]),
+          count: jest.fn().mockResolvedValue(0),
+        },
+        $transaction: jest.fn(),
+      };
+      service = new OrderingService(
+        prisma,
+        { publishEvent: jest.fn().mockResolvedValue(true) } as never,
+        { sign: jest.fn().mockReturnValue('ticket') } as never,
+        {} as never,
+      );
+    });
+
+    it('getOrders scopes SHIPPER to own branch and delivery-relevant orders', async () => {
+      await service.getOrders({ branchId: 'other-branch' }, shipperUser);
+
+      expect(prisma.order.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            branchId: 'branch-1',
+            OR: [
+              { status: OrderStatus.READY_FOR_PICKUP, shipperId: null },
+              {
+                status: {
+                  in: [OrderStatus.DELIVERING, OrderStatus.COMPLETED],
+                },
+                shipperId: 'shipper-1',
+              },
+            ],
+          }),
+        }),
+      );
+    });
+
+    it('allows SHIPPER to atomically claim READY_FOR_PICKUP -> DELIVERING', async () => {
+      const baseOrder = {
+        id: 'ord-s1',
+        code: 'ORD-S1',
+        branchId: 'branch-1',
+        status: OrderStatus.READY_FOR_PICKUP,
+        shipperId: null,
+        paymentMethod: 'CASH',
+        paymentStatus: 'UNPAID',
+        items: [],
+      };
+      prisma.order.findUnique.mockResolvedValueOnce(baseOrder);
+
+      const updateManyMock = jest.fn().mockResolvedValue({ count: 1 });
+      const txFindUniqueMock = jest
+        .fn()
+        .mockResolvedValueOnce(baseOrder)
+        .mockResolvedValueOnce({
+          ...baseOrder,
+          status: OrderStatus.DELIVERING,
+          shipperId: 'shipper-1',
+          statusHistories: [],
+          branch: null,
+        });
+      prisma.$transaction.mockImplementation(
+        async (fn: (tx: any) => Promise<unknown>) =>
+          fn({
+            order: {
+              updateMany: updateManyMock,
+              update: jest.fn().mockResolvedValue({
+                ...baseOrder,
+                status: OrderStatus.DELIVERING,
+                shipperId: 'shipper-1',
+              }),
+              findUnique: txFindUniqueMock,
+            },
+            orderStatusHistory: { create: jest.fn().mockResolvedValue({}) },
+          }),
+      );
+
+      const res = await service.updateOrderStatus(
+        'ord-s1',
+        OrderStatus.DELIVERING,
+        undefined,
+        'SHIPPER',
+        shipperUser,
+      );
+
+      expect(updateManyMock).toHaveBeenCalledWith({
+        where: {
+          id: 'ord-s1',
+          status: OrderStatus.READY_FOR_PICKUP,
+          shipperId: null,
+        },
+        data: {
+          status: OrderStatus.DELIVERING,
+          shipperId: 'shipper-1',
+        },
+      });
+      expect(res.status).toBe(OrderStatus.DELIVERING);
+    });
+
+    it('allows owning SHIPPER to complete DELIVERING -> COMPLETED and marks CASH as PAID', async () => {
+      const deliveringOrder = {
+        id: 'ord-s2',
+        code: 'ORD-S2',
+        branchId: 'branch-1',
+        status: OrderStatus.DELIVERING,
+        shipperId: 'shipper-1',
+        paymentMethod: 'CASH',
+        paymentStatus: 'UNPAID',
+        items: [],
+      };
+      prisma.order.findUnique.mockResolvedValueOnce(deliveringOrder);
+
+      const updateManyMock = jest.fn().mockResolvedValue({ count: 1 });
+      const txFindUniqueMock = jest
+        .fn()
+        .mockResolvedValueOnce(deliveringOrder)
+        .mockResolvedValueOnce({
+          ...deliveringOrder,
+          status: OrderStatus.COMPLETED,
+          paymentStatus: 'PAID',
+          statusHistories: [],
+          branch: null,
+        });
+      prisma.$transaction.mockImplementation(
+        async (fn: (tx: any) => Promise<unknown>) =>
+          fn({
+            order: {
+              updateMany: updateManyMock,
+              update: jest.fn().mockResolvedValue({
+                ...deliveringOrder,
+                status: OrderStatus.COMPLETED,
+                paymentStatus: 'PAID',
+              }),
+              findUnique: txFindUniqueMock,
+            },
+            orderStatusHistory: { create: jest.fn().mockResolvedValue({}) },
+          }),
+      );
+
+      await service.updateOrderStatus(
+        'ord-s2',
+        OrderStatus.COMPLETED,
+        undefined,
+        'SHIPPER',
+        shipperUser,
+      );
+
+      expect(updateManyMock).toHaveBeenCalledWith({
+        where: {
+          id: 'ord-s2',
+          status: OrderStatus.DELIVERING,
+          shipperId: 'shipper-1',
+        },
+        data: {
+          status: OrderStatus.COMPLETED,
+          paymentStatus: 'PAID',
+        },
+      });
+    });
+
+    it('rejects another SHIPPER trying to complete or claim an assigned order', async () => {
+      prisma.order.findUnique.mockResolvedValue({
+        id: 'ord-s3',
+        code: 'ORD-S3',
+        branchId: 'branch-1',
+        status: OrderStatus.DELIVERING,
+        shipperId: 'shipper-other',
+        items: [],
+      });
+
+      await expect(
+        service.updateOrderStatus(
+          'ord-s3',
+          OrderStatus.COMPLETED,
+          undefined,
+          'SHIPPER',
+          shipperUser as never,
+        ),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 });
