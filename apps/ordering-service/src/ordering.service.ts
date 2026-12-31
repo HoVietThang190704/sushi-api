@@ -1833,6 +1833,15 @@ export class OrderingService {
               dto.footerConfig.instagramUrl,
             ),
             youtubeUrl: this.normalizeSocialUrl(dto.footerConfig.youtubeUrl),
+            businessName: dto.footerConfig.businessName?.trim() || '',
+            taxCode: dto.footerConfig.taxCode?.trim() || '',
+            businessAddress: dto.footerConfig.businessAddress?.trim() || '',
+            foodSafetyCert: dto.footerConfig.foodSafetyCert?.trim() || '',
+            legalEmail: dto.footerConfig.legalEmail?.trim() || '',
+            privacyPolicyContent:
+              dto.footerConfig.privacyPolicyContent?.trim() || '',
+            termsContent: dto.footerConfig.termsContent?.trim() || '',
+            policiesContent: dto.footerConfig.policiesContent?.trim() || '',
           }
         : undefined;
 

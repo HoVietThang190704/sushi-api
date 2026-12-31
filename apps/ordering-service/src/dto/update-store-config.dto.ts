@@ -299,6 +299,46 @@ export class FooterConfigDto {
   @IsString()
   @MaxLength(500)
   youtubeUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  businessName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  taxCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(250)
+  businessAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  foodSafetyCert?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  legalEmail?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  privacyPolicyContent?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  termsContent?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  policiesContent?: string;
 }
 
 export class StoreBackgroundConfigDto {
