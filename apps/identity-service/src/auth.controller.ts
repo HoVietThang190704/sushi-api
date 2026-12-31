@@ -166,6 +166,23 @@ export class AuthController {
     return { message: 'Logged out successfully' };
   }
 
+  @Delete('account')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async deleteOwnAccount(
+    @CurrentUser('sub') userId: string,
+    @Body('password') password: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.deleteCustomerAccount(
+      userId,
+      password,
+    );
+    response.clearCookie('access_token');
+    response.clearCookie('refresh_token');
+    return result;
+  }
+
   private isCookieSecure(): boolean {
     if (process.env.COOKIE_SECURE !== undefined) {
       return process.env.COOKIE_SECURE === 'true';
