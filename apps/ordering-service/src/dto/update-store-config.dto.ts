@@ -274,6 +274,31 @@ export class FooterConfigDto {
   @IsString()
   @MaxLength(180)
   copyrightText?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  facebookUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  zaloUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  tiktokUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  instagramUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  youtubeUrl?: string;
 }
 
 export class StoreBackgroundConfigDto {
@@ -330,6 +355,19 @@ export class StoreBrandingConfigDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(8192, {
+    message:
+      'Đường dẫn ảnh chia sẻ quá dài. Vui lòng tải ảnh lên CDN hoặc dùng link ảnh trực tiếp (https://...)',
+  })
+  ogImageUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  siteName?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(120)
   siteTitle?: string;
 
@@ -337,6 +375,11 @@ export class StoreBrandingConfigDto {
   @IsString()
   @MaxLength(300)
   siteDescription?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  keywords?: string;
 }
 
 export class UpdateStoreConfigDto {
