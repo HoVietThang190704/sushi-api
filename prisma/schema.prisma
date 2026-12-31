@@ -489,3 +489,18 @@ model StoreConfig {
   @@map("store_configs")
   @@schema("ordering")
 }
+
+model TrafficDailyStat {
+  id         String   @id @default(uuid()) @db.Uuid
+  statDate   DateTime @map("stat_date") @db.Date
+  deviceType String   @map("device_type") @db.VarChar(16)
+  eventType  String   @map("event_type") @db.VarChar(16)
+  count      Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([statDate, deviceType, eventType])
+  @@index([statDate])
+  @@map("traffic_daily_stats")
+  @@schema("ordering")
+}
