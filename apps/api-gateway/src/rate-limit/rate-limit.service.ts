@@ -35,6 +35,12 @@ const RULES: Record<
     seconds: 60,
     methods: ['GET'],
   },
+  '/api/orders/traffic/track': {
+    label: 'orders:traffic',
+    limit: 120,
+    seconds: 60,
+    methods: ['POST'],
+  },
   '/api/catalog/upload': {
     label: 'catalog:upload',
     limit: 20,

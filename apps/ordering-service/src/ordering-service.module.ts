@@ -6,17 +6,26 @@ import { ShippingService } from './shipping/shipping.service';
 import { ShippingController } from './shipping/shipping.controller';
 import { VietnamAddressService } from './shipping/vietnam-address.service';
 import { RabbitMQModule, RabbitMQService } from '@common/rabbitmq';
+import { RedisModule } from '@common/redis';
 import { AuthModule, OutboxDispatcherService } from '@common';
 import { ReportsController } from './reports/reports.controller';
 import { ReportsService } from './reports/reports.service';
+import { TrafficController } from './traffic/traffic.controller';
+import { TrafficService } from './traffic/traffic.service';
 
 @Module({
-  imports: [AuthModule, RabbitMQModule],
-  controllers: [ReportsController, OrderingController, ShippingController],
+  imports: [AuthModule, RabbitMQModule, RedisModule],
+  controllers: [
+    ReportsController,
+    TrafficController,
+    OrderingController,
+    ShippingController,
+  ],
   providers: [
     PrismaService,
     OrderingService,
     ReportsService,
+    TrafficService,
     ShippingService,
     VietnamAddressService,
     {

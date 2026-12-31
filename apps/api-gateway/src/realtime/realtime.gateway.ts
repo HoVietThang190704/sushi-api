@@ -201,6 +201,14 @@ export class RealtimeGateway
         });
     }
 
+    if (event.type === 'traffic.updated') {
+      this.server
+        .to('role:SUPER_ADMIN')
+        .to('role:BRANCH_MANAGER')
+        .emit('realtime:event', event);
+      return;
+    }
+
     if (event.branchId) {
       this.server
         .to(REALTIME_ROOMS.branch(event.branchId))
