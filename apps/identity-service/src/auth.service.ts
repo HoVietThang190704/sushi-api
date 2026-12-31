@@ -511,6 +511,65 @@ export class AuthService {
     };
   }
 
+  async deleteCustomerAccount(userId: string, password: string) {
+    if (!password?.trim()) {
+      throw new BadRequestException(
+        'Vui lòng nhập mật khẩu để xác nhận xóa tài khoản',
+      );
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        role: true,
+        isActive: true,
+        passwordHash: true,
+      },
+    });
+
+    if (!user || !user.isActive) {
+      throw new NotFoundException('Không tìm thấy tài khoản');
+    }
+    if (user.role !== 'CUSTOMER') {
+      throw new BadRequestException(
+        'Tài khoản nhân sự nội bộ vui lòng liên hệ Quản trị viên để thu hồi quyền',
+      );
+    }
+
+    const passwordValid = await bcrypt.compare(password, user.passwordHash);
+    if (!passwordValid) {
+      throw new UnauthorizedException('Mật khẩu xác nhận không đúng');
+    }
+
+    const nextTokenVersion = await this.prisma.$transaction(async (tx) => {
+      await tx.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await tx.customerAddress.deleteMany({
+        where: { userId },
+      });
+      const updated = await tx.user.update({
+        where: { id: userId },
+        data: {
+          email: `deleted_${userId}@deleted.local`,
+          fullName: 'Tài khoản đã xóa',
+          phone: null,
+          isActive: false,
+          tokenVersion: { increment: 1 },
+        },
+        select: { tokenVersion: true },
+      });
+      return updated.tokenVersion;
+    });
+
+    await this.sessionState?.publish(userId, nextTokenVersion);
+    return {
+      message: 'Tài khoản và thông tin cá nhân đã được xóa theo yêu cầu',
+    };
+  }
+
   async revokeToken(rawRefreshToken?: string) {
     if (!rawRefreshToken) return;
 

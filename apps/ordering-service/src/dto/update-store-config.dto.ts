@@ -274,6 +274,71 @@ export class FooterConfigDto {
   @IsString()
   @MaxLength(180)
   copyrightText?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  facebookUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  zaloUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  tiktokUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  instagramUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  youtubeUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  businessName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  taxCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(250)
+  businessAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  foodSafetyCert?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  legalEmail?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  privacyPolicyContent?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  termsContent?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  policiesContent?: string;
 }
 
 export class StoreBackgroundConfigDto {
@@ -330,6 +395,19 @@ export class StoreBrandingConfigDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(8192, {
+    message:
+      'Đường dẫn ảnh chia sẻ quá dài. Vui lòng tải ảnh lên CDN hoặc dùng link ảnh trực tiếp (https://...)',
+  })
+  ogImageUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  siteName?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(120)
   siteTitle?: string;
 
@@ -337,6 +415,11 @@ export class StoreBrandingConfigDto {
   @IsString()
   @MaxLength(300)
   siteDescription?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  keywords?: string;
 }
 
 export class UpdateStoreConfigDto {

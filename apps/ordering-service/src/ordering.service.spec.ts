@@ -1743,6 +1743,19 @@ describe('OrderingService - createOrder', () => {
             closingNote: '(Nhận đơn giao hàng đến 21:30)',
             addressNote: 'Giao hàng tận nơi TP.HCM',
             copyrightText: '© 2026 HANBI SUSHI Platform. All rights reserved.',
+            facebookUrl: 'https://facebook.com/hanbisushi',
+            zaloUrl: 'https://zalo.me/0909123456',
+            tiktokUrl: '',
+            instagramUrl: '',
+            youtubeUrl: '',
+            businessName: '',
+            taxCode: '',
+            businessAddress: '',
+            foodSafetyCert: '',
+            legalEmail: '',
+            privacyPolicyContent: '',
+            termsContent: '',
+            policiesContent: '',
           },
         } as any);
 
@@ -1761,6 +1774,8 @@ describe('OrderingService - createOrder', () => {
             addressNote: ' Giao hàng tận nơi TP.HCM ',
             copyrightText:
               ' © 2026 HANBI SUSHI Platform. All rights reserved. ',
+            facebookUrl: ' facebook.com/hanbisushi ',
+            zaloUrl: ' 0909123456 ',
           },
         },
         'SUPER_ADMIN',
@@ -1781,6 +1796,19 @@ describe('OrderingService - createOrder', () => {
             closingNote: '(Nhận đơn giao hàng đến 21:30)',
             addressNote: 'Giao hàng tận nơi TP.HCM',
             copyrightText: '© 2026 HANBI SUSHI Platform. All rights reserved.',
+            facebookUrl: 'https://facebook.com/hanbisushi',
+            zaloUrl: 'https://zalo.me/0909123456',
+            tiktokUrl: '',
+            instagramUrl: '',
+            youtubeUrl: '',
+            businessName: '',
+            taxCode: '',
+            businessAddress: '',
+            foodSafetyCert: '',
+            legalEmail: '',
+            privacyPolicyContent: '',
+            termsContent: '',
+            policiesContent: '',
           },
         },
       });
@@ -1871,8 +1899,12 @@ describe('OrderingService - createOrder', () => {
           brandingConfig: {
             faviconUrl:
               'https://res.cloudinary.com/demo/image/upload/favicon.png',
+            ogImageUrl:
+              'https://res.cloudinary.com/demo/image/upload/og-share.jpg',
+            siteName: 'Hanbi Sushi',
             siteTitle: 'Hanbi Sushi | Ngon Chuẩn Nhật',
             siteDescription: 'Đặt món sushi giao tận nơi',
+            keywords: 'sushi, sashimi, hanbi sushi',
           },
         } as any);
 
@@ -1881,8 +1913,12 @@ describe('OrderingService - createOrder', () => {
           brandingConfig: {
             faviconUrl:
               ' https://res.cloudinary.com/demo/image/upload/favicon.png ',
+            ogImageUrl:
+              ' https://res.cloudinary.com/demo/image/upload/og-share.jpg ',
+            siteName: ' Hanbi Sushi ',
             siteTitle: ' Hanbi Sushi | Ngon Chuẩn Nhật ',
             siteDescription: ' Đặt món sushi giao tận nơi ',
+            keywords: ' sushi, sashimi, hanbi sushi ',
           },
         },
         'SUPER_ADMIN',
@@ -1894,8 +1930,12 @@ describe('OrderingService - createOrder', () => {
           brandingConfig: {
             faviconUrl:
               'https://res.cloudinary.com/demo/image/upload/favicon.png',
+            ogImageUrl:
+              'https://res.cloudinary.com/demo/image/upload/og-share.jpg',
+            siteName: 'Hanbi Sushi',
             siteTitle: 'Hanbi Sushi | Ngon Chuẩn Nhật',
             siteDescription: 'Đặt món sushi giao tận nơi',
+            keywords: 'sushi, sashimi, hanbi sushi',
           },
         },
       });
