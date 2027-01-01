@@ -13,6 +13,18 @@ local ttl = redis.call('PTTL', KEYS[1])
 return {count <= tonumber(ARGV[1]) and 1 or 0, ttl}
 `;
 
+const GET_AND_DEL_SCRIPT = `
+local val = redis.call('GET', KEYS[1])
+if val then redis.call('DEL', KEYS[1]) end
+return val
+`;
+
+const INCRBY_EXPIRE_SCRIPT = `
+local val = redis.call('INCRBY', KEYS[1], tonumber(ARGV[1]))
+redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))
+return val
+`;
+
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
@@ -99,6 +111,32 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
   increment(key: string): Promise<number | null> {
     return this.run(() => this.client.incr(key));
+  }
+
+  incrementByWithTtl(
+    key: string,
+    delta: number,
+    ttlSeconds: number,
+  ): Promise<number | null> {
+    return this.run(async () => {
+      const raw = await this.client.eval(INCRBY_EXPIRE_SCRIPT, {
+        keys: [key],
+        arguments: [String(Math.trunc(delta)), String(Math.trunc(ttlSeconds))],
+      });
+      return Number(raw);
+    });
+  }
+
+  async getAndResetCounter(key: string): Promise<number | null> {
+    const raw = await this.run(() =>
+      this.client.eval(GET_AND_DEL_SCRIPT, {
+        keys: [key],
+        arguments: [],
+      }),
+    );
+    if (raw === null || raw === undefined) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : 0;
   }
 
   async hitLimit(
