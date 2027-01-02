@@ -9,7 +9,9 @@ import { RabbitMQModule, RabbitMQService } from '@common/rabbitmq';
 import { RedisModule } from '@common/redis';
 import { AuthModule, OutboxDispatcherService } from '@common';
 import { ReportsController } from './reports/reports.controller';
+import { ExpensesController } from './reports/expenses.controller';
 import { ReportsService } from './reports/reports.service';
+import { ExpensesService } from './reports/expenses.service';
 import { TrafficController } from './traffic/traffic.controller';
 import { TrafficService } from './traffic/traffic.service';
 
@@ -17,6 +19,7 @@ import { TrafficService } from './traffic/traffic.service';
   imports: [AuthModule, RabbitMQModule, RedisModule],
   controllers: [
     ReportsController,
+    ExpensesController,
     TrafficController,
     OrderingController,
     ShippingController,
@@ -25,6 +28,7 @@ import { TrafficService } from './traffic/traffic.service';
     PrismaService,
     OrderingService,
     ReportsService,
+    ExpensesService,
     TrafficService,
     ShippingService,
     VietnamAddressService,
