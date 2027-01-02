@@ -504,3 +504,43 @@ model TrafficDailyStat {
   @@map("traffic_daily_stats")
   @@schema("ordering")
 }
+
+model OperatingExpense {
+  id           String   @id @default(uuid()) @db.Uuid
+  branchId     String?  @map("branch_id") @db.Uuid
+  recurringId  String?  @map("recurring_id") @db.Uuid
+  billingMonth String?  @map("billing_month") @db.VarChar(7)
+  category     String   @db.VarChar(32)
+  title        String   @db.VarChar(180)
+  amount       Decimal  @db.Decimal(14, 2)
+  expenseDate  DateTime @map("expense_date") @db.Date
+  note         String?  @db.Text
+  createdBy    String   @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@unique([recurringId, billingMonth])
+  @@index([expenseDate])
+  @@index([branchId, expenseDate])
+  @@map("operating_expenses")
+  @@schema("ordering")
+}
+
+model RecurringExpense {
+  id                 String   @id @default(uuid()) @db.Uuid
+  branchId           String?  @map("branch_id") @db.Uuid
+  category           String   @db.VarChar(32)
+  title              String   @db.VarChar(180)
+  amount             Decimal  @db.Decimal(14, 2)
+  billingDay         Int      @map("billing_day")
+  isActive           Boolean  @default(true) @map("is_active")
+  lastGeneratedMonth String?  @map("last_generated_month") @db.VarChar(7)
+  note               String?  @db.Text
+  createdBy          String   @map("created_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@index([branchId, isActive])
+  @@map("recurring_expenses")
+  @@schema("ordering")
+}
